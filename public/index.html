@@ -68,6 +68,19 @@ input[type=datetime-local]{width:auto}
 .subcard p{margin:6px 0;color:var(--muted);font-size:14px;line-height:1.5}
 footer{max-width:760px;margin:0 auto;padding:0 16px 32px;color:var(--muted);font-size:13px;text-align:center}
 footer a{color:var(--accent-text)}
+.platforms{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.platform{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center}
+.platform svg{width:40px;height:40px}
+.platform b{display:block;font-size:13px;margin-top:6px}
+.platform small{color:var(--muted);font-size:11.5px}
+.soon{display:inline-block;background:var(--soft);border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;color:var(--muted);margin-top:6px}
+.conn{display:inline-block;background:var(--greenbg);color:var(--green);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;margin-top:6px}
+.tip{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+.tip b{color:var(--accent-text)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.step{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center;font-size:12px;font-weight:700}
+.step span{display:block;font-size:20px}
+@media(max-width:520px){.platforms{grid-template-columns:repeat(2,1fr)}.steps{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.stats{gap:7px}.stat{padding:10px}}
 </style>
 </head><body>
@@ -102,31 +115,44 @@ footer a{color:var(--accent-text)}
 </main>
 
 <div class="subcard">
-<h2>Impor Paket dari Ejaa Enterprise</h2>
-<p>Paket dari Ejaa biasanya sudah terkirim langsung. Kalau belum, di Ejaa klik <b>Kirim Paket ke Ejaa Publish</b> untuk mengunduh <b>paket-ejaa.json</b>, lalu pilih file itu di sini — judul, deskripsi, hashtag, dan jadwal riset terisi otomatis.</p>
-<input type="file" id="paket" accept=".json,application/json">
-<div id="paket-info"></div>
+<h2>Konek Platform</h2>
+<p>Hubungkan channel dan akun sosial mediamu. YouTube sudah terhubung dan bisa dipakai. Platform lain segera hadir.</p>
+<div class="platforms">
+<div class="platform"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#ff0000"/><path d="M19 15 L33 24 L19 33 Z" fill="#fff"/></svg><b>YouTube</b><br><span class="conn" id="yt-conn">Terhubung</span></div>
+<div class="platform"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#111827"/><path d="M28 12v14a6 6 0 1 1-4-5.6" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M28 12c1 4 3.5 6.5 7.5 7" stroke="#06b6d4" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M28 15c1 4 3.5 6.5 7.5 7" stroke="#ec4899" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".8"/></svg><b>TikTok</b><br><span class="soon">Coming Soon</span></div>
+<div class="platform"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#1877f2"/><text x="24" y="35" font-size="26" font-weight="800" fill="#fff" text-anchor="middle">f</text></svg><b>Facebook</b><br><span class="soon">Coming Soon</span></div>
+<div class="platform"><svg viewBox="0 0 48 48"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset=".5" stop-color="#ec4899"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#ig)"/><circle cx="24" cy="24" r="9" fill="none" stroke="#fff" stroke-width="3"/><circle cx="32" cy="16" r="2.4" fill="#fff"/></svg><b>Instagram</b><br><span class="soon">Coming Soon</span></div>
+</div>
 </div>
 
 <div class="subcard">
-<h2>Upload Video</h2>
-<p>Untuk video yang tidak datang dari Ejaa. Isi judul anti-spam, deskripsi, dan hashtag, lalu upload.</p>
-<form id="f" enctype="multipart/form-data">
-<input type="file" name="video" accept="video/*" required>
-<input name="title" placeholder="Judul (anti-spam, dari Ejaa)" required>
-<textarea name="description" rows="4" placeholder="Deskripsi"></textarea>
-<input name="tags" placeholder="Hashtag, pisah koma — misal: lofi, musik santai, 1 jam">
-<button class="publish">Upload ke Web Ini</button>
-</form>
+<h2>Tips Harian dari QILA</h2>
+<div class="tip" id="tip-text"></div>
+<br><button class="ghost" onclick="nextTip()">Tip Berikutnya</button>
 </div>
 
-<footer>Ejaa Publish — web publish milik Joko, tanpa langganan. · <a href="/ejaa.html">Ejaa Enterprise (lokal)</a></footer>
+<div class="subcard">
+<h2>Sekilas Ejaa Enterprise</h2>
+<p>Ejaa Enterprise adalah tim AI yang mengelola sosial mediamu: dari satu video yang kamu upload, tim ini menganalisis jenis kontennya secara otomatis — tutorial, kerajinan, vlog, review, gaming, musik, dan lainnya — lalu membuat judul anti-spam, deskripsi, hashtag, dan saran jam tayang, sampai videonya siap diposting di sini.</p>
+<p><b>TARA</b> Analis Tren · <b>RAKA</b> Kreator Ide · <b>SASA</b> Penulis Naskah &amp; Narasi · <b>VINO</b> Editor Visual · <b>QILA</b> Quality Control · <b>DITO</b> Paket Posting</p>
+<div class="steps">
+<div class="step"><span>🎬</span>1. Upload Video</div>
+<div class="step"><span>🔍</span>2. Jenis Dikenali Otomatis</div>
+<div class="step"><span>📈</span>3. Analisis Tren</div>
+<div class="step"><span>🚀</span>4. Siap Posting</div>
+</div>
+<br><a href="/ejaa.html"><button class="publish">Buka Ejaa Enterprise (lokal)</button></a>
+</div>
+
+
+
+<footer>Ejaa Publish - situs web yang bekerja sama dengan Ejaa Enterprise yang bekerja dibidang pengelolaan sosial media.</footer>
 
 <script>
 const TEAM=[
  {n:'TARA',r:'Analis Tren',c:'#0ea5a4',say:'Tren minggu ini: video kerajinan tangan naik. Jam terbaik untuk terbit hari ini pukul 19.30, saat penonton pulang kerja membuka YouTube.'},
- {n:'RAKA',r:'Kreator Ide',c:'#f59e0b',say:'Ide hari ini: lanjutkan seri kerajinan tangan — penonton suka proses yang detail dan menenangkan.'},
- {n:'SASA',r:'Penulis Naskah',c:'#ec4899',say:'Naskah siap: buka dengan hasil jadinya dulu, baru tunjukkan prosesnya. Penonton bertahan lebih lama.'},
+ {n:'RAKA',r:'Kreator Ide',c:'#f59e0b',say:'Ide hari ini: lanjutkan seri yang penontonmu suka — proses yang detail dan menenangkan selalu ditunggu.'},
+ {n:'SASA',r:'Penulis Naskah & Narasi',c:'#ec4899',say:'Naskah siap: buka dengan hasil jadinya dulu, baru tunjukkan prosesnya. Berlaku untuk tutorial, kerajinan, vlog, dan semua jenis konten.'},
  {n:'VINO',r:'Editor Visual',c:'#3b82f6',say:'Visual sudah dicek: pencahayaan hangat, teks judul tidak menutupi gambar utama.'},
  {n:'QILA',r:'Quality Control',c:'#22c55e',say:'QC lolos: suara jernih, tidak ada potongan yang janggal, dan jadwal riset sudah menempel di paket.'},
  {n:'DITO',r:'Paket Posting',c:'#ef4444',say:'Paket siap posting: judul anti-spam, deskripsi, hashtag, dan jam riset sudah lengkap. Tinggal klik Terbitkan!'}
@@ -148,6 +174,8 @@ async function load(){
   const st = document.getElementById('status');
   st.innerHTML = '<span class="dot"></span>' + (s.connected ? 'YouTube Terhubung' : 'YouTube Belum Terhubung');
   st.classList.toggle('no', !s.connected);
+  const yc = document.getElementById('yt-conn');
+  if(yc){ yc.textContent = s.connected ? 'Terhubung' : 'Belum Terhubung'; }
   try{
     const a = await fetch('/api/youtube/analytics').then(r=>r.json());
     if(a.ok && a.channel){
@@ -168,26 +196,21 @@ async function load(){
     const noFile = !j.file;
     const sched = j.publishAt ? toLocal(j.publishAt) : '';
     const tag = j.status==='terjadwal' ? '<span class="tag jadwal">Terjadwal</span>' : (noFile ? '<span class="tag draf">Draf</span>' : '<span class="tag siap">Siap Terbit</span>');
+    const desc = (j.description||'').length > 140 ? (j.description||'').slice(0,140) + '…' : (j.description||'');
+    const tags = (j.tags||[]).map(x=>'#'+x).join(' ');
     return `<div class="jobrow"><div class="thumb" style="background:${THUMB[i%THUMB.length]}">▶</div>
     <div class="info"><b>${j.title||j.filename}</b><small>${j.youtubeUrl?`<a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a><br>`:''}Status: ${j.status}${j.publishAt?` · Saran riset: terbit ${new Date(j.publishAt).toLocaleString('id-ID')}`:''}</small>
-    ${noFile?`<br><input type="file" id="v-${j.id}" accept="video/*"><button class="ghost" onclick="uploadToJob('${j.id}')">Upload Video untuk Paket Ini</button>`:''}
+    ${desc?`<div style="font-size:13px;margin-top:4px">${desc}</div>`:''}
+    ${tags?`<div style="font-size:12px;color:var(--accent-text);margin-top:2px">${tags}</div>`:''}
+    ${noFile?`<div style="font-size:12px;color:#92400e;margin-top:4px">Video belum terkirim dari Ejaa — kirim ulang dari Ejaa Enterprise.</div>`:''}
     <br><input type="datetime-local" id="t-${j.id}" value="${sched}">
     <button class="publish" onclick="publish('${j.id}',false)" ${noFile?'disabled':''}>Terbitkan</button>
-    <button class="ghost" onclick="publish('${j.id}',true)" ${noFile?'disabled':''}>Jadwalkan</button></div>${tag}</div>`;}).join('') || 'Belum ada video.';
+    <button class="ghost" onclick="publish('${j.id}',true)" ${noFile?'disabled':''}>Jadwalkan</button></div>${tag}</div>`;}).join('') || 'Belum ada video. Video yang dikirim dari Ejaa Enterprise akan muncul di sini.';
   const withSched = jobs.filter(j=>j.publishAt);
   document.getElementById('sched-list').innerHTML = withSched.map(j=>{
     const d = new Date(j.publishAt);
     return `<div class="schedrow"><div class="jam">${d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</div><div><b>${j.title||j.filename}</b><br><small>${j.schedule||'Saran jam dari riset TARA'} · ${d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</small></div></div>`;
   }).join('') || 'Belum ada jadwal riset. Jadwal muncul di sini setelah Ejaa mengirim paket dengan jam riset.';
-}
-async function uploadToJob(id){
-  const input = document.getElementById('v-'+id);
-  if(!input || !input.files[0]) return alert('Pilih dulu file videonya untuk paket ini');
-  const fd = new FormData(); fd.append('video', input.files[0]);
-  const r = await fetch('/api/upload-to-job/'+id,{method:'POST',body:fd}).then(r=>r.json());
-  if(!r.ok) return alert('Gagal: '+r.error);
-  alert('Video sudah ditempel ke paket ini. Sekarang klik Terbitkan.');
-  load();
 }
 async function publish(id, scheduled){
   const t = document.getElementById('t-'+id)?.value;
@@ -198,24 +221,20 @@ async function publish(id, scheduled){
   alert(r.job.status==='terjadwal'?'Terjadwal di YouTube':'Terbit: '+r.job.youtubeUrl);
   load();
 }
-document.getElementById('paket').onchange = async e=>{
-  const f = e.target.files[0]; if(!f) return;
-  const pkg = JSON.parse(await f.text());
-  const r = await fetch('/api/import-package',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pkg)}).then(r=>r.json());
-  if(!r.ok) return alert('Paket Ejaa tidak bisa dibaca: '+r.error);
-  const j = r.job;
-  document.querySelector('[name=title]').value = j.title||'';
-  document.querySelector('[name=description]').value = j.description||'';
-  document.querySelector('[name=tags]').value = (j.tags||[]).join(', ');
-  document.getElementById('paket-info').innerHTML = '<b>Paket dari Ejaa diterima:</b> '+j.title+'<br>Jadwal: '+(j.schedule||'-')+'<br>Sekarang pilih file videonya di bawah, lalu Upload.';
-  load();
-};
-document.getElementById('f').onsubmit = async e=>{
-  e.preventDefault();
-  const r = await fetch('/api/upload',{method:'POST',body:new FormData(e.target)}).then(r=>r.json());
-  if(!r.ok) return alert('Gagal upload');
-  e.target.reset(); load();
-};
+
+const TIPS=[
+ 'Buka videomu dengan hasil jadinya dulu, baru tunjukkan prosesnya. Penonton bertahan lebih lama.',
+ 'Judul yang bagus menyebut apa yang didapat penonton, bukan hanya apa videonya.',
+ 'Thumbnail yang jelas terlihat dari HP kecil lebih sering diklik daripada yang ramai.',
+ 'Balas komentar dalam 1 jam pertama setelah terbit — YouTube menyukai video yang ramai interaksi.',
+ 'Satu video, satu janji: jangan menjanjikan dua hal berbeda di judul dan di isi.',
+ 'Jam tayang dari riset TARA bukan aturan kaku — kalau penontonmu online di jam lain, ikuti mereka.',
+ 'Hashtag cukup 3 sampai 5 yang paling relevan; terlalu banyak justru mengaburkan topik.'
+];
+let tipIdx = new Date().getDate() % TIPS.length;
+function showTip(){ document.getElementById('tip-text').innerHTML = '<b>QILA:</b> ' + TIPS[tipIdx]; }
+function nextTip(){ tipIdx = (tipIdx+1) % TIPS.length; showTip(); }
+showTip();
 load();
 </script>
 </body></html>
