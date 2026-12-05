@@ -82,6 +82,19 @@ function normTags(v) {
   if (typeof v === 'string') return v.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
   return [];
 }
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+function loadSettings() { try { return { autoScheduleFb: true, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { autoScheduleFb: true }; } }
+function saveSettings(s) { try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch {} }
+const schedulingBatches = new Set();
+async function schedulePhotoBatch(batchId) {
+  if (schedulingBatches.has(batchId)) return { ok: false, error: 'Batch sedang dijadwalkan' };
+  schedulingBatches.add(batchId);
+  try {
+    return await runSchedulePhotoBatch(batchId);
+  } finally {
+    schedulingBatches.delete(batchId);
+  }
+}
 function loadJobs() {
   try {
     const d = JSON.parse(fs.readFileSync(DB, 'utf8'));
@@ -498,6 +511,12 @@ app.post('/api/import-photo-batch', photoUpload.any(), (req, res) => {
   saveJobs(jobs);
   const missing = items.filter((it, idx) => !(byName[it.filename] || byName[it.name] || req.files[idx])).map(it => it.filename || it.name);
   res.json({ ok: true, batchId, count: made.length, missing, duplicates: skipped.length, skipped });
+  // Jadwalkan otomatis ke Facebook begitu batch masuk (bila diaktifkan dan
+  // Facebook terhubung). Berjalan di latar belakang supaya jawaban import
+  // tidak menunggu 48 unggahan; status tiap foto bisa dipantau di Antrean.
+  if (made.length && loadSettings().autoScheduleFb && loadFbTokens()) {
+    setImmediate(() => { schedulePhotoBatch(batchId).catch(e => console.error('auto-schedule gagal:', e.message)); });
+  }
 });
 
 // Kirim satu foto job ke Fanspage: langsung terbit, atau terjadwal
@@ -554,13 +573,19 @@ app.post('/api/publish-facebook-photo/:id', async (req, res) => {
 
 // Jadwalkan SELURUH batch foto ke Fanspage, satu per satu berurutan.
 app.post('/api/schedule-photo-batch/:batchId', async (req, res) => {
+  const out = await schedulePhotoBatch(req.params.batchId);
+  if (out.error) return res.status(400).json(out);
+  res.json(out);
+});
+
+async function runSchedulePhotoBatch(batchId) {
   const jobs = loadJobs();
-  const batch = jobs.filter(j => j.batchId === req.params.batchId && j.kind === 'photo');
-  if (!batch.length) return res.status(404).json({ ok: false, error: 'Batch tidak ketemu' });
+  const batch = jobs.filter(j => j.batchId === batchId && j.kind === 'photo');
+  if (!batch.length) return { ok: false, error: 'Batch tidak ketemu' };
   const fb = loadFbTokens();
-  if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' });
+  if (!fb) return { ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' };
   const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
-  if (!page) return res.status(400).json({ ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' });
+  if (!page) return { ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' };
   const hashOf = (job) => {
     if (job.hash) return job.hash;
     const h = fileHash(path.join(DATA_DIR, 'uploads', job.file || ''));
@@ -603,8 +628,8 @@ app.post('/api/schedule-photo-batch/:batchId', async (req, res) => {
   }
   const first = scheduledTimes.length ? new Date(Math.min(...scheduledTimes)).toISOString() : null;
   const last = scheduledTimes.length ? new Date(Math.max(...scheduledTimes)).toISOString() : null;
-  res.json({ ok: failed.length === 0, done: done.length, duplicates: dups.length, failed, first, last });
-});
+  return { ok: failed.length === 0, done: done.length, duplicates: dups.length, failed, first, last };
+}
 
 // 2. Upload video ke web ini
 app.post('/api/upload', upload.single('video'), (req, res) => {
@@ -698,6 +723,14 @@ app.get('/api/check-duplicates', (req, res) => {
   if (changed) saveJobs(jobs);
   const groups = Object.values(byHash).filter(g => g.length > 1);
   res.json({ ok: true, totalPhotos: Object.values(byHash).reduce((a, g) => a + g.length, 0), duplicateGroups: groups.length, duplicatePhotos: groups.reduce((a, g) => a + g.length - 1, 0), groups });
+});
+
+app.get('/api/settings', (req, res) => res.json(loadSettings()));
+app.post('/api/settings', express.json(), (req, res) => {
+  const s = loadSettings();
+  if (typeof req.body.autoScheduleFb === 'boolean') s.autoScheduleFb = req.body.autoScheduleFb;
+  saveSettings(s);
+  res.json(s);
 });
 
 app.get('/api/jobs', (req, res) => res.json(loadJobs()));
