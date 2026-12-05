@@ -234,12 +234,32 @@ app.get('/api/facebook/analytics', async (req, res) => {
     }));
     const totalLikes = posts.reduce((a, x) => a + x.likes, 0);
     const totalComments = posts.reduce((a, x) => a + x.comments, 0);
+    // Jangkauan 7 hari terakhir (butuh izin read_insights; bila belum
+    // ada, dilewati dengan sopan dan reach=null).
+    let reach = null, engaged = null;
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const since = now - 7 * 24 * 3600;
+      const insUrl = new URL(FB_API + '/' + page.id + '/insights');
+      insUrl.searchParams.set('metric', 'page_impressions,page_engaged_users');
+      insUrl.searchParams.set('period', 'day');
+      insUrl.searchParams.set('since', String(since));
+      insUrl.searchParams.set('until', String(now));
+      insUrl.searchParams.set('access_token', page.access_token);
+      const ins = await (await fetch(insUrl)).json();
+      if (!ins.error && Array.isArray(ins.data)) {
+        const sum = (name) => (ins.data.find(d => d.name === name)?.values || []).reduce((a, v) => a + (v.value || 0), 0);
+        reach = sum('page_impressions');
+        engaged = sum('page_engaged_users');
+      }
+    } catch {}
     res.json({ ok: true, page: {
       name: info.name || page.name,
       followers: info.followers_count || 0,
       fans: info.fan_count || 0,
       posts: posts,
-      totalLikes, totalComments
+      totalLikes, totalComments,
+      reach, engaged
     }});
   } catch (e) {
     res.json({ ok: false, error: e.message || 'Gagal membaca analitik Facebook' });
@@ -417,9 +437,15 @@ const photoUpload = multer({
 
 // Terima satu batch foto dari Ejaa: file foto + JSON items
 // items: [{ filename, caption, hashtags:[], publishAt }]
-app.post('/api/import-photo-batch', photoUpload.array('photos', 48), (req, res) => {
+// Menerima field apa pun dari Ejaa: batch / items / data (JSON string atau
+// objek), dan file foto dari field apa pun (photos / photo / file / files).
+// Foto dicocokkan ke item berdasarkan nama berkas, atau bila tidak cocok,
+// berdasarkan urutan (foto ke-n untuk item ke-n) — supaya batch tidak
+// pernah gagal hanya karena nama field berbeda.
+app.post('/api/import-photo-batch', photoUpload.any(), (req, res) => {
   let items = [];
-  try { items = JSON.parse(req.body.batch || '[]'); } catch { return res.status(400).json({ ok: false, error: 'Data batch tidak bisa dibaca' }); }
+  const raw = req.body.batch || req.body.items || req.body.data || req.body.photos;
+  try { items = typeof raw === 'string' ? JSON.parse(raw) : (raw || []); } catch { return res.status(400).json({ ok: false, error: 'Data batch tidak bisa dibaca' }); }
   if (!Array.isArray(items) || !items.length) return res.status(400).json({ ok: false, error: 'Batch kosong' });
   if (!req.files || !req.files.length) return res.status(400).json({ ok: false, error: 'Tidak ada file foto' });
   const byName = {};
@@ -427,8 +453,8 @@ app.post('/api/import-photo-batch', photoUpload.array('photos', 48), (req, res) 
   const jobs = loadJobs();
   const batchId = 'batch-' + Date.now().toString();
   const made = [];
-  items.forEach(it => {
-    const f = byName[it.filename];
+  items.forEach((it, idx) => {
+    const f = byName[it.filename] || byName[it.name] || req.files[idx];
     if (!f) return; // foto yang tidak terkirim dilewati, dicatat di bawah
     const job = {
       id: Date.now().toString() + '-' + made.length,
@@ -450,7 +476,7 @@ app.post('/api/import-photo-batch', photoUpload.array('photos', 48), (req, res) 
     made.push(job);
   });
   saveJobs(jobs);
-  const missing = items.filter(it => !byName[it.filename]).map(it => it.filename);
+  const missing = items.filter((it, idx) => !(byName[it.filename] || byName[it.name] || req.files[idx])).map(it => it.filename || it.name);
   res.json({ ok: true, batchId, count: made.length, missing });
 });
 
