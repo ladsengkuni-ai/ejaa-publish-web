@@ -10,6 +10,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const { google } = require('googleapis');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -75,6 +76,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const DB = path.join(DATA_DIR, 'jobs.json');
 const TOKENS = path.join(DATA_DIR, 'tokens.json');
+function fileHash(p) { try { return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'); } catch { return null; } }
 function normTags(v) {
   if (Array.isArray(v)) return v;
   if (typeof v === 'string') return v.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
@@ -464,9 +466,15 @@ app.post('/api/import-photo-batch', photoUpload.any(), (req, res) => {
   const jobs = loadJobs();
   const batchId = 'batch-' + Date.now().toString();
   const made = [];
+  const seenHashes = new Set(jobs.map(j => j.hash).filter(Boolean));
+  const batchHashes = new Set();
+  const skipped = [];
   items.forEach((it, idx) => {
     const f = byName[it.filename] || byName[it.name] || req.files[idx];
     if (!f) return; // foto yang tidak terkirim dilewati, dicatat di bawah
+    const hash = fileHash(f.path);
+    if (hash && (seenHashes.has(hash) || batchHashes.has(hash))) { skipped.push(f.originalname); return; } // duplikat: isi foto sama
+    if (hash) batchHashes.add(hash);
     const job = {
       id: Date.now().toString() + '-' + made.length,
       kind: 'photo',
@@ -474,6 +482,7 @@ app.post('/api/import-photo-batch', photoUpload.any(), (req, res) => {
       batchId,
       filename: f.originalname,
       file: f.filename,
+      hash: hash || null,
       title: (it.caption || f.originalname).split('\n')[0].slice(0, 120),
       description: it.caption || '',
       tags: normTags(it.hashtags),
@@ -488,7 +497,7 @@ app.post('/api/import-photo-batch', photoUpload.any(), (req, res) => {
   });
   saveJobs(jobs);
   const missing = items.filter((it, idx) => !(byName[it.filename] || byName[it.name] || req.files[idx])).map(it => it.filename || it.name);
-  res.json({ ok: true, batchId, count: made.length, missing });
+  res.json({ ok: true, batchId, count: made.length, missing, duplicates: skipped.length, skipped });
 });
 
 // Kirim satu foto job ke Fanspage: langsung terbit, atau terjadwal
@@ -524,6 +533,10 @@ app.post('/api/publish-facebook-photo/:id', async (req, res) => {
   if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' });
   const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
   if (!page) return res.status(400).json({ ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' });
+  const myHash = job.hash || fileHash(path.join(DATA_DIR, 'uploads', job.file));
+  if (myHash && jobs.some(j => j.id !== job.id && j.kind === 'photo' && (j.facebookStatus === 'terjadwal' || j.facebookStatus === 'terbit') && (j.hash || fileHash(path.join(DATA_DIR, 'uploads', j.file || ''))) === myHash)) {
+    return res.status(400).json({ ok: false, error: 'Foto ini duplikat — sudah pernah dijadwalkan/diterbitkan, jadi dilewati.' });
+  }
   try {
     const out = await postPhotoToPage(job, page);
     job.facebookId = out.id;
@@ -548,14 +561,37 @@ app.post('/api/schedule-photo-batch/:batchId', async (req, res) => {
   if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' });
   const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
   if (!page) return res.status(400).json({ ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' });
-  const done = [], failed = [];
-  for (const job of batch) {
+  const hashOf = (job) => {
+    if (job.hash) return job.hash;
+    const h = fileHash(path.join(DATA_DIR, 'uploads', job.file || ''));
+    if (h) job.hash = h;
+    return h;
+  };
+  const postedHashes = new Set();
+  jobs.forEach(j => { if (j.kind === 'photo' && (j.facebookStatus === 'terjadwal' || j.facebookStatus === 'terbit')) { const h = hashOf(j); if (h) postedHashes.add(h); } });
+  const done = [], failed = [], dups = [], scheduledTimes = [];
+  // Susun ulang jadwal: TIDAK ADA foto yang langsung terbit. Foto yang
+  // jamnya sudah lewat digeser ke slot 30 menit berikutnya, berurutan,
+  // mulai 11 menit dari sekarang (batas minimal Facebook 10 menit).
+  // Slot juga tidak bertabrakan dengan foto batch ini yang sudah terjadwal.
+  let slot = Date.now() + 11 * 60 * 1000;
+  batch.forEach(j => { if (j.facebookStatus === 'terjadwal' && j.publishAt) { const t0 = new Date(j.publishAt).getTime(); if (!isNaN(t0)) slot = Math.max(slot, t0 + 30 * 60 * 1000); } });
+  const sorted = [...batch].sort((a, b) => new Date(a.publishAt || 0) - new Date(b.publishAt || 0));
+  for (const job of sorted) {
     if (job.facebookStatus === 'terjadwal' || job.facebookStatus === 'terbit') { done.push(job.id); continue; }
+    const h = hashOf(job);
+    if (h && postedHashes.has(h)) { job.facebookStatus = 'duplikat'; dups.push(job.id); saveJobs(jobs); continue; }
+    let target = job.publishAt ? new Date(job.publishAt).getTime() : NaN;
+    if (!target || isNaN(target) || target < slot) target = slot;
+    job.publishAt = new Date(target).toISOString();
+    slot = target + 30 * 60 * 1000;
     try {
       const out = await postPhotoToPage(job, page);
       job.facebookId = out.id;
       job.facebookUrl = out.url;
       job.facebookStatus = out.scheduled ? 'terjadwal' : 'terbit';
+      if (out.scheduled) scheduledTimes.push(target);
+      if (h) postedHashes.add(h);
       done.push(job.id);
     } catch (e) {
       job.facebookStatus = 'gagal';
@@ -565,7 +601,9 @@ app.post('/api/schedule-photo-batch/:batchId', async (req, res) => {
     saveJobs(jobs);
     await new Promise(r => setTimeout(r, 800)); // jeda sopan antar upload
   }
-  res.json({ ok: failed.length === 0, done: done.length, failed });
+  const first = scheduledTimes.length ? new Date(Math.min(...scheduledTimes)).toISOString() : null;
+  const last = scheduledTimes.length ? new Date(Math.max(...scheduledTimes)).toISOString() : null;
+  res.json({ ok: failed.length === 0, done: done.length, duplicates: dups.length, failed, first, last });
 });
 
 // 2. Upload video ke web ini
@@ -645,6 +683,21 @@ app.post('/api/publish/:id', async (req, res) => {
     saveJobs(jobs);
     res.status(500).json({ ok: false, error: e.message, job });
   }
+});
+
+app.get('/api/check-duplicates', (req, res) => {
+  const jobs = loadJobs();
+  let changed = false;
+  const byHash = {};
+  jobs.forEach(j => {
+    if (j.kind !== 'photo' || !j.file) return;
+    if (!j.hash) { const h = fileHash(path.join(DATA_DIR, 'uploads', j.file)); if (h) { j.hash = h; changed = true; } }
+    if (!j.hash) return;
+    (byHash[j.hash] = byHash[j.hash] || []).push({ id: j.id, filename: j.filename, batchId: j.batchId, facebookStatus: j.facebookStatus || null });
+  });
+  if (changed) saveJobs(jobs);
+  const groups = Object.values(byHash).filter(g => g.length > 1);
+  res.json({ ok: true, totalPhotos: Object.values(byHash).reduce((a, g) => a + g.length, 0), duplicateGroups: groups.length, duplicatePhotos: groups.reduce((a, g) => a + g.length - 1, 0), groups });
 });
 
 app.get('/api/jobs', (req, res) => res.json(loadJobs()));
