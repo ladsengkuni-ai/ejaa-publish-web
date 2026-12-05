@@ -102,6 +102,7 @@ footer a{color:var(--accent-text)}
 <button class="tab active" data-tab="antrean">Antrean</button>
 <button class="tab" data-tab="perkembangan">Perkembangan</button>
 <button class="tab" data-tab="jadwal">Jadwal Riset</button>
+<button class="tab" data-tab="facebook">Facebook</button>
 </div>
 <div class="panel active" id="panel-antrean">
 <div class="card"><h4>Antrean Siap Posting</h4><div id="jobs">Memuat antrean…</div></div>
@@ -111,6 +112,17 @@ footer a{color:var(--accent-text)}
 </div>
 <div class="panel" id="panel-jadwal">
 <div class="card"><h4>Jadwal Tayang dari Riset TARA</h4><div id="sched-list">Belum ada jadwal riset.</div></div>
+</div>
+<div class="panel" id="panel-facebook">
+<div class="card"><h4>Perkembangan Fanspage Facebook</h4>
+<div class="stats">
+<div class="stat"><b id="fb-followers">–</b><span>Pengikut</span><div class="delta" id="fb-page-name"></div></div>
+<div class="stat"><b id="fb-posts-count">–</b><span>Postingan Terbaru</span><div class="delta">10 terakhir</div></div>
+<div class="stat"><b id="fb-engage">–</b><span>Suka + Komentar</span><div class="delta">10 postingan terakhir</div></div>
+</div>
+<div id="fb-recent">Memuat postingan Facebook…</div>
+<small style="color:var(--muted)">Data ini terpisah dari YouTube. Jangkauan dan impresi belum tampil karena butuh izin tambahan (read_insights) di aplikasi Meta.</small>
+</div>
 </div>
 </main>
 
@@ -192,6 +204,7 @@ async function load(){
     }
   }catch(e){}
   loadFb();
+  loadFbAnalytics();
   const jobs = await fetch('/api/jobs').then(r=>r.json());
   let seenBatch = {};
   document.getElementById('jobs').innerHTML = jobs.map((j,i)=>{
@@ -290,6 +303,26 @@ async function scheduleBatch(batchId){
   if(!r.ok && !r.done) return alert('Gagal: '+r.error);
   alert('Batch selesai: ' + r.done + ' foto terjadwal/terbit' + (r.failed && r.failed.length ? ', ' + r.failed.length + ' gagal — lihat antrean.' : '.'));
   load();
+}
+
+async function loadFbAnalytics(){
+  const box = document.getElementById('fb-recent');
+  try{
+    const a = await fetch('/api/facebook/analytics').then(r=>r.json());
+    if(!a.ok || !a.page){
+      document.getElementById('fb-followers').textContent = '–';
+      document.getElementById('fb-posts-count').textContent = '–';
+      document.getElementById('fb-engage').textContent = '–';
+      box.innerHTML = '<p>' + (a.error || 'Facebook belum terhubung. Hubungkan dulu di bagian Konek Platform.') + '</p>';
+      return;
+    }
+    const pg = a.page;
+    document.getElementById('fb-followers').textContent = fmt(pg.followers || pg.fans || 0);
+    document.getElementById('fb-page-name').textContent = pg.name || '';
+    document.getElementById('fb-posts-count').textContent = fmt((pg.posts || []).length);
+    document.getElementById('fb-engage').textContent = fmt((pg.totalLikes || 0) + (pg.totalComments || 0));
+    box.innerHTML = (pg.posts || []).map(po=>`<div class="vid"><a href="${po.url}" target="_blank">${(po.message || '(tanpa teks)').replace(/</g,'&lt;')}</a><br><small>${new Date(po.created).toLocaleString('id-ID')} · ${fmt(po.likes)} suka · ${fmt(po.comments)} komentar · ${fmt(po.shares)} dibagikan</small></div>`).join('') || '<p>Belum ada postingan yang bisa dibaca.</p>';
+  }catch(e){ box.innerHTML = '<p>Gagal memuat analitik Facebook.</p>'; }
 }
 load();
 </script>
