@@ -4,9 +4,10 @@
 <style>
 :root{--bg:#fffdf8;--panel:#fff;--ink:#17181c;--muted:#6d6a61;--accent:#f59e0b;--accent2:#ea580c;--accent-text:#b45309;--border:#f0e3cb;--soft:#fdf3e0;--on-accent:#221503}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg) url(/background-ejaa.jpg) center top/cover no-repeat fixed;color:var(--ink)}
 /* Header putih seperti Desain 1 */
-header{background:#fff;border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto}
+header{background:#fff;border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto}
+.logo-img{height:76px;width:76px;object-fit:cover;border-radius:14px;border:2px solid var(--border);flex:none}
 header h1{font-size:16px;font-weight:800;margin:0}
 .pill{margin-left:auto;background:var(--soft);border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px}
@@ -71,21 +72,7 @@ footer a{color:var(--accent-text)}
 </style>
 </head><body>
 <header>
-<svg viewBox="0 0 110 80" width="62" height="45" aria-label="Maskot Ejaa">
-<circle cx="18" cy="14" r="11" fill="#ff0000"/><path d="M14 14 L24 10 L24 18 Z" fill="#fff"/>
-<rect x="8" y="34" width="26" height="26" rx="7" fill="#111827"/><path d="M20 40 L26 42 L26 52 L20 54 Z" fill="#fff"/><path d="M18 42 L22 46 L22 50 L18 52 Z" fill="#06b6d4"/><path d="M22 42 L26 46 L26 50 L22 52 Z" fill="#ec4899"/>
-<circle cx="55" cy="38" r="24" fill="#fff" stroke="#111827" stroke-width="2.5"/>
-<path d="M31 34 Q31 12 55 12 Q79 12 79 34 L79 30 L31 30 Z" fill="#111827"/>
-<text x="50" y="30" font-size="16" font-weight="800" fill="#fff" font-style="italic">e</text>
-<path d="M62 22 L70 26 L62 30 Z" fill="#f59e0b"/>
-<rect x="29" y="30" width="8" height="18" rx="4" fill="#111827"/><rect x="73" y="30" width="8" height="18" rx="4" fill="#111827"/>
-<circle cx="46" cy="40" r="3.4" fill="#111827"/><path d="M62 38 Q66 42 70 38" stroke="#111827" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-<circle cx="40" cy="48" r="3" fill="#fda4af"/><circle cx="70" cy="48" r="3" fill="#fda4af"/>
-<path d="M50 48 Q55 52 60 48" stroke="#111827" stroke-width="2" fill="none" stroke-linecap="round"/>
-<circle cx="96" cy="12" r="11" fill="#fff"/><circle cx="96" cy="12" r="7.5" fill="none" stroke="#a855f7" stroke-width="2.5"/><circle cx="96" cy="12" r="3" fill="none" stroke="#f59e0b" stroke-width="2"/>
-<rect x="88" y="34" width="24" height="24" rx="7" fill="#1877f2"/><text x="100" y="52" font-size="18" font-weight="800" fill="#fff" text-anchor="middle">f</text>
-</svg>
-<h1>Ejaa Publish</h1>
+<img src="/logo-ejaa.jpg" alt="Logo Ejaa Enterprise" class="logo-img"><h1>Ejaa Publish</h1>
 <span class="pill" id="status"><span class="dot"></span>mengecek…</span>
 </header>
 <div class="swoosh"><svg viewBox="0 0 718 12" preserveAspectRatio="none"><defs><linearGradient id="sw" x1="0" x2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path d="M2 10 Q 200 -2 380 6 T 718 4" stroke="url(#sw)" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
