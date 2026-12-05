@@ -201,6 +201,51 @@ app.get('/api/facebook/status', (req, res) => {
     selectedPageId: fb ? fb.selectedPageId : null
   });
 });
+
+// 1e. Analitik Fanspage Facebook yang terhubung (terpisah dari YouTube).
+// Menampilkan: nama + jumlah pengikut halaman, dan 10 postingan terbaru
+// beserta suka/komentar/bagikan. Memakai izin pages_read_engagement
+// yang sudah ditambahkan di aplikasi Meta. Jangkauan/impresi butuh
+// izin tambahan read_insights (belum ditambahkan) — jadi belum tampil.
+app.get('/api/facebook/analytics', async (req, res) => {
+  try {
+    const fb = loadFbTokens();
+    if (!fb) return res.json({ ok: false, error: 'Facebook belum terhubung' });
+    const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
+    if (!page) return res.json({ ok: false, error: 'Tidak ada Fanspage' });
+    const infoUrl = new URL(FB_API + '/' + page.id);
+    infoUrl.searchParams.set('fields', 'name,followers_count,fan_count');
+    infoUrl.searchParams.set('access_token', page.access_token);
+    const info = await (await fetch(infoUrl)).json();
+    if (info.error) throw new Error(info.error.message || 'Gagal membaca halaman');
+    const postsUrl = new URL(FB_API + '/' + page.id + '/posts');
+    postsUrl.searchParams.set('fields', 'id,message,created_time,permalink_url,likes.summary(true),comments.summary(true),shares');
+    postsUrl.searchParams.set('limit', '10');
+    postsUrl.searchParams.set('access_token', page.access_token);
+    const postsData = await (await fetch(postsUrl)).json();
+    const posts = (postsData.data || []).map(po => ({
+      id: po.id,
+      message: (po.message || '').slice(0, 140),
+      created: po.created_time,
+      url: po.permalink_url || ('https://www.facebook.com/' + po.id),
+      likes: (po.likes && po.likes.summary && po.likes.summary.total_count) || 0,
+      comments: (po.comments && po.comments.summary && po.comments.summary.total_count) || 0,
+      shares: (po.shares && po.shares.count) || 0
+    }));
+    const totalLikes = posts.reduce((a, x) => a + x.likes, 0);
+    const totalComments = posts.reduce((a, x) => a + x.comments, 0);
+    res.json({ ok: true, page: {
+      name: info.name || page.name,
+      followers: info.followers_count || 0,
+      fans: info.fan_count || 0,
+      posts: posts,
+      totalLikes, totalComments
+    }});
+  } catch (e) {
+    res.json({ ok: false, error: e.message || 'Gagal membaca analitik Facebook' });
+  }
+});
+
 app.post('/api/facebook/select-page', (req, res) => {
   const fb = loadFbTokens();
   if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung' });
