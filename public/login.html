@@ -1,0 +1,5 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login — Ejaa Publish</title><style>body{font-family:system-ui,sans-serif;max-width:400px;margin:80px auto;padding:0 16px}input,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box}button{background:#111;color:#fff;border:0}</style></head><body>
+<h1>Ejaa Publish</h1><p>Web ini online dan dikunci. Masukkan kata sandi.</p>
+<input type="password" id="pw" placeholder="Kata sandi"><button onclick="login()">Masuk</button><div id="info"></div>
+<script>async function login(){const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})}).then(r=>r.json()); if(r.ok) location.href='/'; else document.getElementById('info').textContent='Kata sandi salah';}</script>
+</body></html>

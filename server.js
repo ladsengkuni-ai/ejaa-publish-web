@@ -1,0 +1,209 @@
+// Ejaa Publish Web v1 — web publish milik Joko sendiri (tanpa Postiz)
+// Alur: upload video di web ini -> isi judul/deskripsi/hashtag (dari Ejaa/Muse)
+//      -> Publish Sekarang atau Jadwalkan -> server upload ke YouTube via YouTube Data API v3
+// v1 hanya YouTube. TikTok / Instagram / Facebook menyusul, masing-masing
+// butuh aplikasi developer sendiri (lihat ROADMAP.md).
+require('dotenv').config();
+const express = require('express');
+const multer = require('multer');
+const fs = require('fs');
+const path = require('path');
+const { google } = require('googleapis');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+// CORS untuk Ejaa Enterprise: halaman Ejaa jalan di browser Joko,
+// jadi fetch dari Ejaa ke localhost:3000 ini harus diizinkan browser.
+// Tanpa header ini, browser memblokir "Kirim Langsung" dari Ejaa.
+// Catatan: ini hanya mengizinkan browser di komputer Joko sendiri;
+// server tetap hanya bisa dijangkau dari komputer itu, bukan dari internet.
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+app.use(express.json());
+// Kata sandi (WAJIB kalau web dijadikan online, karena siapa pun di internet
+// bisa membuka alamat web itu). Isi PUBLISH_PASSWORD di hosting, lalu buka
+// /login.html dan masukkan kata sandi itu. Mode lokal tanpa password = tanpa login.
+const PUBLISH_PASSWORD = process.env.PUBLISH_PASSWORD || '';
+app.post('/api/login', (req, res) => {
+  if (!PUBLISH_PASSWORD) return res.json({ ok: true });
+  if (req.body && req.body.password === PUBLISH_PASSWORD) {
+    res.cookie('ejaa_key', PUBLISH_PASSWORD, { httpOnly: true, sameSite: 'lax', maxAge: 30*24*3600*1000 });
+    return res.json({ ok: true });
+  }
+  res.status(401).json({ ok: false, error: 'Kata sandi salah' });
+});
+app.use((req, res, next) => {
+  if (!PUBLISH_PASSWORD) return next();
+  if (req.path === '/login.html' || req.path === '/api/login' || req.path.startsWith('/auth/youtube')) return next();
+  const cookie = req.headers.cookie || '';
+  if (cookie.includes('ejaa_key=' + PUBLISH_PASSWORD)) return next();
+  if (req.path.startsWith('/api/')) return res.status(401).json({ ok: false, error: 'Login dulu di /login.html' });
+  return res.redirect('/login.html');
+});
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// DATA_DIR: di hosting online, isi dengan path volume persisten (misal /data).
+// Kalau tidak diisi, pakai folder server seperti di PC (lokal).
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+const DB = path.join(DATA_DIR, 'jobs.json');
+const TOKENS = path.join(DATA_DIR, 'tokens.json');
+function loadJobs() { try { return JSON.parse(fs.readFileSync(DB, 'utf8')); } catch { return []; } }
+function saveJobs(j) { fs.writeFileSync(DB, JSON.stringify(j, null, 2)); }
+
+const upload = multer({
+  dest: path.join(DATA_DIR, 'uploads'),
+  limits: { fileSize: 1024 * 1024 * 1024 * 4 } // 4 GB, YouTube long video
+});
+
+function oauthClient() {
+  return new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    process.env.GOOGLE_REDIRECT_URI
+  );
+}
+function loadTokens() {
+  try { return JSON.parse(fs.readFileSync(TOKENS, 'utf8')); } catch { return null; }
+}
+
+// 1. Hubungkan YouTube
+app.get('/auth/youtube', (req, res) => {
+  const auth = oauthClient();
+  const url = auth.generateAuthUrl({
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube']
+  });
+  res.redirect(url);
+});
+app.get('/auth/youtube/callback', async (req, res) => {
+  try {
+    const auth = oauthClient();
+    const { tokens } = await auth.getToken(req.query.code);
+    fs.writeFileSync(TOKENS, JSON.stringify(tokens, null, 2));
+    res.send('YouTube sudah terhubung. Tutup tab ini, kembali ke web Ejaa Publish.');
+  } catch (e) {
+    res.status(500).send('Gagal hubungkan YouTube: ' + e.message);
+  }
+});
+app.get('/api/youtube/status', (req, res) => {
+  res.json({ connected: !!loadTokens() });
+});
+
+// 1b. Terima paket dari Ejaa Enterprise (paket-ejaa.json)
+// Ejaa Enterprise tidak bisa langsung memanggil localhost di komputermu,
+// jadi Ejaa mengunduh paket JSON, lalu web ini yang mengimpornya.
+// Isi paket: { title, description, hashtags/tags, schedule, videoFilename, project }
+// Endpoint ini menyimpan paket sebagai job "paket-dari-ejaa" —
+// lalu Joko upload file videonya ke job itu, dan publish seperti biasa.
+app.post('/api/import-package', (req, res) => {
+  const p = req.body || {};
+  if (!p.title) return res.status(400).json({ ok: false, error: 'Paket Ejaa tidak ada judulnya' });
+  const jobs = loadJobs();
+  const job = {
+    id: Date.now().toString(),
+    filename: p.videoFilename || p.filename || '',
+    file: null,
+    title: p.title,
+    description: p.description || '',
+    tags: p.tags || p.hashtags || [],
+    schedule: p.schedule || p.scheduleText || '',
+    fromEjaa: true,
+    project: p.project || p.projectName || '',
+    status: 'paket-dari-ejaa',
+    youtubeUrl: null,
+    createdAt: new Date().toISOString()
+  };
+  jobs.unshift(job);
+  saveJobs(jobs);
+  res.json({ ok: true, job });
+});
+
+// 2. Upload video ke web ini
+app.post('/api/upload', upload.single('video'), (req, res) => {
+  const jobs = loadJobs();
+  const job = {
+    id: Date.now().toString(),
+    filename: req.file.originalname,
+    file: req.file.filename,
+    title: req.body.title || '',
+    description: req.body.description || '',
+    tags: (req.body.tags || '').split(',').map(s => s.trim()).filter(Boolean),
+    status: 'siap',
+    youtubeUrl: null,
+    createdAt: new Date().toISOString()
+  };
+  jobs.unshift(job);
+  saveJobs(jobs);
+  res.json({ ok: true, job });
+});
+
+// 2b. Tempel file video ke paket Ejaa yang sudah diimpor (job tanpa file)
+// Dipakai dari Antrean untuk job status paket-dari-ejaa.
+app.post('/api/upload-to-job/:id', upload.single('video'), (req, res) => {
+  const jobs = loadJobs();
+  const job = jobs.find(j => j.id === req.params.id);
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ketemu' });
+  if (!req.file) return res.status(400).json({ ok: false, error: 'Pilih dulu file videonya' });
+  job.file = req.file.filename;
+  job.filename = req.file.originalname;
+  job.status = 'siap';
+  saveJobs(jobs);
+  res.json({ ok: true, job });
+});
+
+// 3. Publish / jadwalkan ke YouTube
+app.post('/api/publish/:id', async (req, res) => {
+  const jobs = loadJobs();
+  const job = jobs.find(j => j.id === req.params.id);
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ketemu' });
+  if (!job.file) return res.status(400).json({ ok: false, error: 'Job ini belum ada file videonya. Pilih dulu file video untuk paket ini di Antrean, lalu Upload.' });
+  const tokens = loadTokens();
+  if (!tokens) return res.status(400).json({ ok: false, error: 'YouTube belum terhubung. Klik Hubungkan YouTube dulu.' });
+
+  const { title, description, tags, publishAt, privacy } = req.body;
+  job.title = title || job.title;
+  job.description = description || job.description;
+  job.tags = tags || job.tags;
+  job.status = 'mengunggah';
+  saveJobs(jobs);
+
+  try {
+    const auth = oauthClient();
+    auth.setCredentials(tokens);
+    const youtube = google.youtube({ version: 'v3', auth });
+    const filePath = path.join(DATA_DIR, 'uploads', job.file);
+    const result = await youtube.videos.insert({
+      part: ['snippet', 'status'],
+      requestBody: {
+        snippet: { title: job.title, description: job.description, tags: job.tags, categoryId: '22' },
+        status: {
+          privacyStatus: publishAt ? 'private' : (privacy || 'public'),
+          publishAt: publishAt || undefined,
+          selfDeclaredMadeForKids: false
+        }
+      },
+      media: { body: fs.createReadStream(filePath) }
+    });
+    job.status = publishAt ? 'terjadwal' : 'terbit';
+    job.youtubeUrl = 'https://www.youtube.com/watch?v=' + result.data.id;
+    job.youtubeId = result.data.id;
+    saveJobs(jobs);
+    res.json({ ok: true, job });
+  } catch (e) {
+    job.status = 'gagal';
+    job.error = e.message;
+    saveJobs(jobs);
+    res.status(500).json({ ok: false, error: e.message, job });
+  }
+});
+
+app.get('/api/jobs', (req, res) => res.json(loadJobs()));
+
+app.listen(PORT, () => console.log('Ejaa Publish Web jalan di http://localhost:' + PORT));

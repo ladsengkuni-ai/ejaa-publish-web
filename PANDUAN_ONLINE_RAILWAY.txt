@@ -1,0 +1,83 @@
+EJAA PUBLISH WEB — ONLINE DI RAILWAY (GRATIS AWAL)
+==================================================
+Tujuan: web publish-mu punya alamat online sendiri, misal
+https://ejaa-publish-production.up.railway.app
+Ejaa Enterprise bisa Kirim Langsung ke alamat itu dari mana saja.
+Biaya: trial $5, 30 hari, tanpa kartu. Setelah itu paket gratis
+$1/bulan (sangat kecil) atau Hobby $5/bulan. Jadi ini untuk TES dulu.
+
+SIAPKAN DULU (sekali saja, 10 menit)
+1. Akun GitHub (gratis): buka github.com, Sign up, isi email + password,
+   verifikasi email.
+2. Akun Railway: buka railway.app, Sign up with GitHub, izinkan akses.
+3. Di komputer, siapkan folder ejaa-publish-web yang sudah di-update
+   (zip terbaru dari Muse). JANGAN pernah upload .env dan tokens.json
+   ke GitHub — itu rahasia. File .gitignore di paket ini sudah
+   melarangnya, tapi tetap periksa: jangan centang .env / tokens.json.
+
+LANGKAH 1 — TARUH KODE DI GITHUB (5 menit)
+1. Di GitHub, klik + (kanan atas) > New repository.
+2. Nama: ejaa-publish-web, pilih Public, klik Create repository.
+3. Di halaman repo, klik "uploading an existing file".
+4. Seret SEMUA isi folder ejaa-publish-web ke sana (server.js,
+   package.json, railway.json, .gitignore, public/, dan file .txt),
+   KECUALI: node_modules, .env, tokens.json, jobs.json, uploads.
+5. Klik Commit changes. Tunggu sampai file muncul di repo.
+
+LANGKAH 2 — DEPLOY DI RAILWAY (5 menit)
+1. Di Railway, klik New Project > Deploy from GitHub repo.
+2. Pilih repo ejaa-publish-web, klik Deploy.
+3. Tunggu build selesai (2-3 menit). Kalau gagal, kirim screenshot
+   log Deployments ke Muse.
+4. Klik service-nya > Settings > Networking > Generate Domain.
+   Catat alamatnya, misal: https://ejaa-publish-production.up.railway.app
+   Ini alamat online-mu.
+
+LANGKAH 3 — ISI VARIABEL RAHASIA (5 menit)
+Di Railway, klik service > Variables > New Variable, isi satu per satu:
+  GOOGLE_CLIENT_ID = (salin dari .env di komputermu)
+  GOOGLE_CLIENT_SECRET = (salin dari .env di komputermu)
+  GOOGLE_REDIRECT_URI = https://ALAMAT-ONLINE-MU/auth/youtube/callback
+  PUBLISH_PASSWORD = buat kata sandi sendiri (untuk login web online)
+  DATA_DIR = /data
+Jangan isi PORT — Railway yang mengaturnya sendiri.
+Setelah isi semua, klik Deploy lagi (Redeploy) supaya variabel terbaca.
+
+LANGKAH 4 — VOLUME (supaya token tidak hilang)
+1. Di Railway, klik service > Settings > Volumes > New Volume.
+2. Mount Path: /data
+3. Redeploy. Sekarang tokens.json, jobs.json, dan video tersimpan
+   di /data dan tidak hilang saat restart.
+
+LANGKAH 5 — GOOGLE CLOUD: TAMBAH REDIRECT URI ONLINE
+1. Buka console.cloud.google.com, proyek Ejaa Publish.
+2. APIs & Services > Credentials > klik nama OAuth client
+   "Ejaa Publish Web".
+3. Di "Authorized redirect URIs", klik ADD URI, tempel:
+   https://ALAMAT-ONLINE-MU/auth/youtube/callback
+   (alamat localhost:3000 yang lama biarkan saja, jangan dihapus)
+4. Klik SAVE. Tunggu 5 menit.
+
+LANGKAH 6 — HUBUNGKAN YOUTUBE (ONLINE)
+1. Buka alamat online-mu di browser, buka /login.html,
+   masukkan PUBLISH_PASSWORD.
+2. Klik Hubungkan YouTube, login dengan akun YouTube-mu
+   (akun tes dulu boleh, akun utama nanti).
+3. Kalau muncul "redirect_uri_mismatch", berarti URI di Langkah 5
+   belum sama persis — samakan huruf demi huruf, lalu coba lagi.
+4. Kalau berhasil, status jadi Terhubung.
+
+LANGKAH 7 — TES KIRIM LANGSUNG DARI EJAA
+1. Di Ejaa Enterprise, panel Ejaa Publish Web, ganti alamat dari
+   http://localhost:3000 ke alamat online-mu, simpan.
+2. Selesaikan satu proyek, klik Kirim Langsung ke Ejaa Publish.
+3. Buka alamat online-mu > Antrean, paketnya harus muncul.
+4. Tempel file video ke paket itu, klik Publish Sekarang.
+5. Cek link YouTube-nya.
+
+KALAU MENTOK
+- Berhenti di langkah itu, screenshot layar (Railway / GitHub /
+  Google Cloud / browser), kirim ke Muse. Jangan kirim isi .env
+  atau tokens.json ke siapa pun.
+- Trial $5 habis? Server berhenti. Pilihan: kembali ke localhost
+  (gratis, sudah terbukti terbit) atau upgrade Hobby $5/bulan.

@@ -1,0 +1,89 @@
+PANDUAN GANTI KE AKUN UTAMA — dari akun tes ke akun YouTube utama
+Untuk Joko, 2026-12-05. Pakai file ini SETELAH tes dengan akun lain berhasil.
+
+KENAPA ADA FILE INI?
+Saat testing, semua pakai akun Google lain: project Google Cloud,
+Client ID/Secret, Test User, dan login YouTube.
+Kalau langsung ganti akun di tengah jalan tanpa mengganti kunci dan token,
+video bisa nyasar ke channel akun tes, atau login ditolak.
+Ikuti 7 langkah ini berurutan, jangan dilompat.
+
+SEBELUM MULAI — PASTIKAN AKUN UTAMA SUDAH BISA:
+1. Akun utama sudah aktif verifikasi 2 langkah (2SV/MFA).
+2. Tunggu 5-10 menit setelah mengaktifkan, refresh console.cloud.google.com,
+   halaman "Google Cloud access blocked" sudah hilang.
+   Kalau masih blocked, logout lalu login lagi dengan akun utama.
+   Jangan lanjut sebelum halaman ini bisa dibuka.
+
+LANGKAH 1 — BUAT PROJECT BARU DI AKUN UTAMA (paling aman):
+1. Logout dari Google Cloud, login lagi dengan akun Google utama
+   (akun yang punya channel YouTube-mu).
+2. Buka https://console.cloud.google.com
+3. Buat project baru, nama: Ejaa Publish
+   (boleh nama sama, karena ini akun Google yang berbeda)
+4. Aktifkan YouTube Data API v3 di project ini.
+   Menu kiri -> APIs & Services -> Library -> cari YouTube Data API v3 -> Enable.
+
+LANGKAH 2 — OAUTH CONSENT SCREEN DI AKUN UTAMA:
+1. APIs & Services -> OAuth consent screen.
+2. User Type: External, Create.
+3. App name: Ejaa Publish, isi emailmu (akun utama).
+4. Test users: Add Users -> masukkan email akun UTAMA-mu sendiri.
+   Ini wajib, kalau tidak, login nanti ditolak.
+
+LANGKAH 3 — BUAT CLIENT ID BARU DI AKUN UTAMA:
+1. APIs & Services -> Credentials -> Create Credentials -> OAuth client ID.
+2. Application type: Web application, Name: Ejaa Publish Web.
+3. Authorized redirect URIs, isi PERSIS:
+     http://localhost:3000/auth/youtube/callback
+4. Create, salin Client ID dan Client Secret yang BARU ini.
+   Kunci akun tes TIDAK dipakai lagi. Jangan campur keduanya.
+
+LANGKAH 4 — GANTI ISI .ENV:
+1. Di CMD, matikan dulu server kalau sedang jalan: tekan Ctrl+C.
+2. Buka C:\ejaa-publish, klik kanan file .env -> Open with -> Notepad.
+3. Ganti dua baris ini dengan kunci BARU dari langkah 3:
+     GOOGLE_CLIENT_ID=...
+     GOOGLE_CLIENT_SECRET=...
+   Baris ketiga jangan diubah:
+     GOOGLE_REDIRECT_URI=http://localhost:3000/auth/youtube/callback
+4. File -> Save, tutup Notepad.
+
+LANGKAH 5 — HAPUS TOKEN AKUN TES:
+1. Di folder C:\ejaa-publish, hapus file tokens.json
+   (kalau ada; file ini adalah token akun tes).
+   Kalau tidak dihapus, server akan tetap memakai akun tes.
+2. Jangan hapus file .env, server.js, atau folder uploads.
+3. Opsional: hapus juga jobs.json kalau antrean tes tidak mau terbawa.
+   Kalau dihapus, antrean jadi kosong lagi.
+
+LANGKAH 6 — JALANKAN LAGI DAN HUBUNGKAN AKUN UTAMA:
+1. Di CMD di C:\ejaa-publish, ketik: npm start
+2. Buka http://localhost:3000
+3. Klik Hubungkan YouTube, login dengan akun UTAMA.
+4. Kalau muncul "Google hasn't verified this app", klik Advanced ->
+   Go to Ejaa Publish (unsafe), lalu Allow. Itu normal.
+5. Kalau berhasil, muncul "YouTube sudah terhubung".
+   File tokens.json yang baru akan dibuat — ini token akun utama.
+   JANGAN bagikan file ini ke siapa pun.
+
+LANGKAH 7 — TES ULANG DENGAN VIDEO PENDEK:
+1. Upload video pendek 10-30 detik, isi judul tes.
+2. Klik Publish Sekarang.
+3. Klik link YouTube yang muncul, PASTIKAN videonya ada di channel
+   UTAMAMU, bukan di channel akun tes.
+   Cek di YouTube Studio akun utama -> Content.
+4. Kalau videonya masuk ke channel yang salah, berarti langkah 5
+   belum dilakukan (tokens.json akun tes masih ada). Ulangi langkah 5-6.
+
+DAFTAR CEK CEPAT SEBELUM UPLOAD VIDEO ASLI:
+[ ] Project Google Cloud dibuat dengan akun utama
+[ ] YouTube Data API v3 aktif di project akun utama
+[ ] Test User = email akun utama
+[ ] .env berisi Client ID/Secret akun utama (bukan akun tes)
+[ ] tokens.json sudah dihapus lalu dibuat ulang dengan akun utama
+[ ] Video tes 10-30 detik terbit di channel utama, bukan channel tes
+
+KALAU MENTOK:
+Screenshot layar CMD + browser, kirim ke Muse, tulis langkah terakhir
+yang kamu lakukan dan akun mana yang sedang dipakai (tes / utama).

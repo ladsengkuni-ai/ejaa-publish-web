@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ejaa Publish — Web Sendiri</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}input,textarea,select,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box}button{background:#111;color:#fff;border:0;cursor:pointer}.job{border:1px solid #ddd;padding:12px;margin:10px 0}</style>
+</head><body>
+<nav><a href="/">Ejaa Publish</a> <a href="/ejaa.html">Ejaa Enterprise (lokal)</a></nav>
+<h1>Ejaa Publish</h1>
+<p>Web publish milikmu sendiri. Upload video di sini, isi judul / deskripsi / hashtag (dari Ejaa atau Muse), lalu publish atau jadwalkan ke YouTube.</p>
+<p>Status YouTube: <b id="status">mengecek…</b> <a href="/auth/youtube"><button type="button">Hubungkan YouTube</button></a></p>
+<h2>Impor Paket dari Ejaa Enterprise</h2>
+<p>Di Ejaa Enterprise, di paket Siap Posting, klik <b>Kirim Paket ke Ejaa Publish</b> untuk mengunduh <b>paket-ejaa.json</b>. Lalu pilih file itu di sini — judul, deskripsi, hashtag, dan jadwal terisi otomatis. Setelah itu pilih file videonya di bawah dan Upload.</p>
+<input type="file" id="paket" accept=".json,application/json">
+<div id="paket-info"></div>
+<h2>Upload Video</h2>
+<form id="f" enctype="multipart/form-data">
+<input type="file" name="video" accept="video/*" required>
+<input name="title" placeholder="Judul (anti-spam, dari Ejaa)" required>
+<textarea name="description" rows="4" placeholder="Deskripsi"></textarea>
+<input name="tags" placeholder="Hashtag, pisah koma — misal: lofi, musik santai, 1 jam">
+<button>Upload ke Web Ini</button>
+</form>
+<h2>Antrean</h2>
+<div id="jobs"></div>
+<script>
+async function load(){
+  const s = await fetch('/api/youtube/status').then(r=>r.json());
+  document.getElementById('status').textContent = s.connected ? 'Terhubung' : 'Belum terhubung';
+  const jobs = await fetch('/api/jobs').then(r=>r.json());
+  document.getElementById('jobs').innerHTML = jobs.map(j=>{
+    const noFile = !j.file;
+    return `<div class="job"><b>${j.title||j.filename}</b><br>Status: ${j.status}
+    ${j.youtubeUrl?`<br><a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a>`:''}
+    ${noFile?`<br><b>Paket ini belum ada file videonya.</b><br><input type="file" id="v-${j.id}" accept="video/*"><button onclick="uploadToJob('${j.id}')">Upload Video untuk Paket Ini</button>`:''}
+    <br><input type="datetime-local" id="t-${j.id}">
+    <button onclick="publish('${j.id}',false)" ${noFile?'disabled':''}>Publish Sekarang</button>
+    <button onclick="publish('${j.id}',true)" ${noFile?'disabled':''}>Jadwalkan</button></div>`;}).join('') || 'Belum ada video.';
+}
+async function uploadToJob(id){
+  const input = document.getElementById('v-'+id);
+  if(!input || !input.files[0]) return alert('Pilih dulu file videonya untuk paket ini');
+  const fd = new FormData(); fd.append('video', input.files[0]);
+  const r = await fetch('/api/upload-to-job/'+id,{method:'POST',body:fd}).then(r=>r.json());
+  if(!r.ok) return alert('Gagal: '+r.error);
+  alert('Video sudah ditempel ke paket ini. Sekarang klik Publish Sekarang.');
+  load();
+}
+async function publish(id, scheduled){
+  const t = document.getElementById('t-'+id)?.value;
+  const body = {};
+  if(scheduled){ if(!t) return alert('Pilih tanggal dan jam dulu'); body.publishAt = new Date(t).toISOString(); }
+  const r = await fetch('/api/publish/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+  if(!r.ok) return alert('Gagal: '+r.error);
+  alert(r.job.status==='terjadwal'?'Terjadwal di YouTube':'Terbit: '+r.job.youtubeUrl);
+  load();
+}
+document.getElementById('paket').onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const pkg = JSON.parse(await f.text());
+  const r = await fetch('/api/import-package',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pkg)}).then(r=>r.json());
+  if(!r.ok) return alert('Paket Ejaa tidak bisa dibaca: '+r.error);
+  const j = r.job;
+  document.querySelector('[name=title]').value = j.title||'';
+  document.querySelector('[name=description]').value = j.description||'';
+  document.querySelector('[name=tags]').value = (j.tags||[]).join(', ');
+  document.getElementById('paket-info').innerHTML = '<b>Paket dari Ejaa diterima:</b> '+j.title+'<br>Jadwal: '+(j.schedule||'-')+'<br>Sekarang pilih file videonya di bawah, lalu Upload.';
+  load();
+};
+document.getElementById('f').onsubmit = async e=>{
+  e.preventDefault();
+  const r = await fetch('/api/upload',{method:'POST',body:new FormData(e.target)}).then(r=>r.json());
+  if(!r.ok) return alert('Gagal upload');
+  e.target.reset(); load();
+};
+load();
+</script>
+</body></html>

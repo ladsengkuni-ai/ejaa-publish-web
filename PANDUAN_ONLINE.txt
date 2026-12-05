@@ -1,0 +1,55 @@
+EJAA PUBLISH WEB — DIJADIKAN ONLINE
+================================
+Kenapa online? Kalau web ini online, Ejaa Enterprise (yang juga online)
+bisa Kirim Langsung tanpa harus dibuka di PC yang sama, dan kamu bisa
+publish dari HP. Ini jawaban untuk "terhubung langsung" yang sebenarnya.
+
+YANG BERUBAH KALAU ONLINE
+- Alamat bukan lagi http://localhost:3000, tapi alamat publik hosting,
+  misal https://ejaa-publish.up.railway.app
+- Redirect URI YouTube di Google Cloud harus diganti ke alamat publik itu:
+  https://ALAMAT-ONLINE-MU/auth/youtube/callback
+  (tambahkan di Google Cloud > Credentials > OAuth client > Authorized
+  redirect URIs, lalu ganti GOOGLE_REDIRECT_URI di hosting dengan yang sama)
+- tokens.json, jobs.json, dan file video harus disimpan di VOLUME
+  persisten hosting, kalau tidak, tiap server restart / deploy ulang,
+  koneksi YouTube hilang dan harus hubungkan ulang. Di Railway: buat
+  Volume, mount ke /data, isi DATA_DIR=/data
+- WAJIB kata sandi: kalau tidak, siapa pun di internet bisa upload ke
+  channel YouTube-mu. Isi PUBLISH_PASSWORD di hosting, lalu login di
+  /login.html. Catatan jujur: kalau kata sandi aktif, tombol Kirim
+  Langsung dari Ejaa Enterprise tidak bisa dipakai (cookie login tidak
+  ikut terkirim lintas situs) — pakai impor paket JSON di halaman
+  Publish yang sudah login.
+
+CARA PALING GAMPANG (RAILWAY, gratis awal)
+1. Buat akun GitHub, upload folder ejaa-publish-web ini ke repo GitHub
+   (jangan upload .env dan tokens.json — itu rahasia, jangan pernah
+   di-commit ke GitHub).
+2. Buat akun Railway (railway.app), New Project > Deploy from GitHub,
+   pilih repo itu.
+3. Di Railway > Variables, isi:
+   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+   GOOGLE_REDIRECT_URI=https://ALAMAT-ONLINE-MU/auth/youtube/callback,
+   PUBLISH_PASSWORD=isi kata sandi sendiri, DATA_DIR=/data
+4. Buat Volume di Railway, mount path /data.
+5. Deploy, buka alamat online-nya, login, klik Hubungkan YouTube.
+   Kalau muncul error redirect_uri_mismatch, berarti URI di Google
+   Cloud belum sama persis dengan yang di hosting — samakan, huruf
+   demi huruf.
+6. Di Ejaa Enterprise, ganti alamat Ejaa Publish Web dari
+   http://localhost:3000 ke alamat online-mu, lalu tes Kirim Langsung.
+
+BIAYA DAN BATAS
+- Railway/Render gratis awal, tapi ada batas: server gratis bisa tidur
+  kalau lama tidak dipakai, upload video besar lewat internet lebih
+  lambat dari localhost, dan kuota YouTube API tetap 10.000 unit/hari
+  (sekitar 6 video/hari).
+- Kalau mau yang selalu nyala dan cepat, VPS berbayar (sekitar
+  Rp 50-100 ribu/bulan) adalah langkah berikutnya — bukan wajib sekarang.
+
+KEPUTUSAN YANG PERLU DARI JOKO
+- Mau online di Railway (gratis awal, aku siapkan repo-nya) atau tetap
+  localhost dulu karena videomu sudah terbit dari sana? Kalau mau online,
+  kabari aku, aku buatkan file deploy-nya (railway.json + panduan
+  langkah demi langkah) dan bantu sampai alamat online-nya kebuka.

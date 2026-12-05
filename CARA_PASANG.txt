@@ -1,0 +1,52 @@
+EJAA PUBLISH WEB v1 — web publish milik Joko sendiri, tanpa Postiz
+Dibuat 2026-12-05
+
+PAHAM, JOKO. INI WEB-MU SENDIRI, BUKAN SEWA BULANAN.
+Sama seperti UploadIn-nya Victor Lan: web buatanmu sendiri, akunmu sendiri,
+tokenmu sendiri. Bedanya, ini v1 dulu untuk YouTube, karena YouTube paling
+gampang dan gratis. TikTok / Instagram / Facebook menyusul satu-satu,
+masing-masing butuh aplikasi developer sendiri (lihat ROADMAP.md).
+
+BIAYA:
+- Web ini sendiri: gratis, kode milikmu.
+- YouTube Data API v3: gratis, kuota 10.000 unit/hari. Satu upload video
+  biayanya 1.600 unit, jadi sekitar 6 video/hari gratis. Kalau butuh lebih,
+  bisa minta naik kuota ke Google (gratis, perlu verifikasi).
+- Hosting: jalan di komputermu (localhost:3000) gratis. Kalau mau online
+  24 jam supaya jadwal tetap jalan saat PC mati, pakai hosting gratis
+  (Railway / Render / VPS murah) — itu pilihan, bukan wajib.
+
+CARA PASANG (15-30 menit, sekali saja):
+1. Install Node.js LTS dari https://nodejs.org
+2. Ekstrak zip ini, buka CMD di foldernya:
+     npm install
+3. Ikuti PANDUAN_GOOGLE_CLOUD.txt untuk membuat Google Cloud project,
+   mengaktifkan YouTube Data API v3, dan membuat OAuth Client.
+   Hasilnya: GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET.
+4. Salin .env.example jadi .env, isi 3 baris itu.
+   Redirect URI harus sama persis: http://localhost:3000/auth/youtube/callback
+5. Jalankan:
+     npm start
+   Buka http://localhost:3000
+6. Klik "Hubungkan YouTube", login dengan akun YouTube-mu, izinkan upload.
+7. Upload video, isi judul/deskripsi/hashtag (ambil dari Ejaa/Muse),
+   lalu Publish Sekarang atau pilih tanggal/jam dan Jadwalkan.
+   Link YouTube-nya muncul di antrean.
+
+FILE:
+- server.js — servernya (Express + YouTube API)
+- public/index.html — halaman webnya
+- package.json — daftar library
+- .env.example — contoh kunci, salin jadi .env dan isi sendiri
+- PANDUAN_GOOGLE_CLOUD.txt — langkah klik-per-klik Google Cloud
+- ROADMAP.md — rencana TikTok / Instagram / Facebook
+- jobs.json — dibuat otomatis, daftar antrean publish
+- tokens.json — dibuat otomatis SETELAH kamu hubungkan YouTube.
+  JANGAN dibagikan ke siapa pun. Ini token akun YouTube-mu.
+
+CATATAN JUJUR:
+- v1 ini baru YouTube. Kalau ada yang bilang semua platform langsung
+  jadi tanpa daftar developer masing-masing, itu tidak benar.
+- Video yang di-upload harus milikmu / kamu punya haknya.
+- Kalau Google bilang aplikasimu "unverified", itu normal untuk proyek
+  pribadi: tambahkan emailmu sebagai Test User (ada di panduan).

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ejaa Enterprise — di Ejaa Publish Web</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}input,textarea,select,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box}button{background:#111;color:#fff;border:0;cursor:pointer}nav a{margin-right:12px}.step{border:1px solid #ddd;padding:12px;margin:12px 0}.agent{font-weight:bold}</style>
+</head><body>
+<nav><a href="/">Ejaa Publish</a><a href="/ejaa.html"><b>Ejaa Enterprise (lokal)</b></a></nav>
+<h1>Ejaa Enterprise</h1>
+<p>Kantor Ejaa, sekarang di dalam Ejaa Publish Web di komputermu. Satu web untuk semua: buat paket di sini, lalu publish ke YouTube di halaman Publish.</p>
+<p><b>Jujur:</b> kantor 3D dengan 6 agen chibi tetap ada di Muse. Versi lokal di sini adalah dashboard kerjanya — 4 langkah yang sama, tanpa kantor 3D. Judul terbaik tetap dari Muse di chat, tempel di langkah 3.</p>
+
+<div class="step"><h2>1. Upload — Gambar &amp; Musik dari Joko</h2>
+<p><span class="agent">Tim Visual:</span> pilih file gambar / musik untuk proyek ini.</p>
+<input type="file" id="files" multiple>
+<div id="filelist"></div>
+<label>Target durasi (menit)</label>
+<select id="durasi"><option>30</option><option selected>60</option><option>90</option><option>120</option><option>180</option></select>
+<label>Overlay estetik</label>
+<select id="overlay"><option>Partikel Bintang</option><option>Bokeh Lembut</option><option>Daun Jatuh</option><option>Gelembung Air</option><option>Salju Halus</option><option>Cahaya Senja</option></select>
+<label><input type="checkbox" id="lirik" checked style="width:auto"> Tampilkan lirik</label>
+</div>
+
+<div class="step"><h2>2. Analisis Tren — TARA</h2>
+<p><span class="agent">TARA:</span> tulis kata kunci / tren yang kamu lihat, misal: miniatur masjid, DIY, musik santai.</p>
+<input id="tren" placeholder="Kata kunci tren, pisah koma">
+<button onclick="analisis()">Analisis Tren</button>
+<div id="hasil-tren"></div>
+</div>
+
+<div class="step"><h2>3. Paket Siap Posting — DITO</h2>
+<p><span class="agent">DITO:</span> isi judul anti-spam, deskripsi, dan hashtag. Boleh tempel dari Muse, atau klik Buat Judul Sederhana.</p>
+<input id="nama" placeholder="Nama proyek, misal: Miniatur Masjid Buatan Nenek">
+<input id="judul" placeholder="Judul YouTube anti-spam">
+<textarea id="deskripsi" rows="4" placeholder="Deskripsi"></textarea>
+<input id="tags" placeholder="Hashtag, pisah koma">
+<button onclick="buatJudul()">Buat Judul Sederhana dari Nama + Tren</button>
+<button onclick="simpanPaket()">Simpan Paket Siap Posting</button>
+<div id="paket"></div>
+</div>
+
+<div class="step"><h2>4. Kirim ke Publish — Jadwal</h2>
+<p>Pilih tanggal/jam tayang (boleh dikosongkan = publish langsung nanti).</p>
+<input type="datetime-local" id="jadwal">
+<button onclick="kirim()">Kirim Paket ke Antrean Publish</button>
+<div id="kirim-info"></div>
+<p><a href="/">Buka halaman Publish — pilih file video, lalu Publish Sekarang / Jadwalkan</a></p>
+</div>
+
+<script>
+let paket = null;
+document.getElementById('files').onchange = e=>{
+  document.getElementById('filelist').textContent = [...e.target.files].map(f=>f.name).join(', ');
+};
+function analisis(){
+  const k = document.getElementById('tren').value;
+  document.getElementById('hasil-tren').innerHTML = '<b>Ringkasan tren:</b> '+(k||'(belum diisi)')+' — pakai kata kunci ini di judul dan hashtag, jangan spam, satu tema per video.';
+}
+function buatJudul(){
+  const nama = document.getElementById('nama').value || 'Video Baru';
+  const tren = document.getElementById('tren').value.split(',')[0]?.trim() || '';
+  document.getElementById('judul').value = nama + (tren ? ' | ' + tren : '');
+}
+function simpanPaket(){
+  paket = {
+    title: document.getElementById('judul').value,
+    description: document.getElementById('deskripsi').value,
+    tags: document.getElementById('tags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    schedule: document.getElementById('jadwal').value,
+    project: document.getElementById('nama').value,
+    videoFilename: document.getElementById('files').files[0]?.name || '',
+    durationMin: document.getElementById('durasi').value,
+    overlay: document.getElementById('overlay').value,
+    lyrics: document.getElementById('lirik').checked
+  };
+  if(!paket.title) return alert('Isi dulu judulnya');
+  localStorage.setItem('ejaa-paket', JSON.stringify(paket));
+  document.getElementById('paket').innerHTML = '<b>Paket tersimpan:</b><br>'+paket.title+'<br>'+paket.tags.join(', ');
+}
+async function kirim(){
+  if(!paket) simpanPaket();
+  if(!paket || !paket.title) return;
+  const r = await fetch('/api/import-package',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(paket)}).then(r=>r.json());
+  if(!r.ok) return alert('Gagal kirim: '+r.error);
+  document.getElementById('kirim-info').innerHTML = '<b>Paket terkirim ke Antrean Publish.</b> Sekarang buka halaman Publish, tempel file video ke paket itu, lalu Publish Sekarang.';
+}
+const saved = localStorage.getItem('ejaa-paket');
+if(saved){ paket = JSON.parse(saved); document.getElementById('judul').value = paket.title||''; document.getElementById('deskripsi').value = paket.description||''; document.getElementById('tags').value = (paket.tags||[]).join(', '); document.getElementById('nama').value = paket.project||''; }
+</script>
+</body></html>

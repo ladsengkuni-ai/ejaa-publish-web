@@ -1,0 +1,1 @@
+{"dependencies":{"dotenv":"^16.4.5","express":"^4.19.2","googleapis":"^140.0.0","multer":"^1.4.5-lts.1"},"description":"Web publish milik Joko / Ejaa Enterprise — upload ke web sendiri, otomatis publish ke YouTube (v1), lalu TikTok/Instagram/Facebook menyusul. Tanpa Postiz.","main":"server.js","name":"ejaa-publish-web","scripts":{"start":"node server.js"},"version":"1.0.0"}

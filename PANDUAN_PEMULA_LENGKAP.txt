@@ -1,0 +1,352 @@
+PANDUAN PEMULA LENGKAP — Ejaa Publish Web v1
+Untuk Joko, 2026-12-05. Baca dari atas ke bawah, jangan dilompat.
+Kalau mentok di satu langkah, berhenti di situ, screenshot layarnya,
+kirim ke Muse, jangan tebak-tebak lanjut.
+
+========================================
+0. GAMBARAN BESAR — INI SEBENARNYA APA?
+========================================
+Kamu punya 3 bagian, semuanya milikmu sendiri:
+
+1. Web Ejaa Publish (di komputermu)
+   Halaman web sederhana di http://localhost:3000
+   Fungsinya: terima video dari kamu, lalu kirim ke YouTube.
+
+2. Google Cloud (kunci izin dari Google)
+   Google tidak mau sembarang program upload ke YouTube-mu.
+   Jadi kamu harus minta "kunci" dulu: Client ID dan Client Secret.
+   Kunci ini gratis. Sekali buat, pakai terus.
+
+3. YouTube-mu
+   Akun/channel yang videonya mau di-upload.
+
+Alurnya kalau sudah jadi:
+  Video jadi (dari Ejaa / editor) 
+  -> buka web Ejaa Publish 
+  -> upload video, tempel judul/deskripsi/hashtag dari Ejaa 
+  -> klik Publish Sekarang / Jadwalkan 
+  -> web kirim ke YouTube 
+  -> link YouTube muncul di web
+
+Yang TIDAK dilakukan web ini:
+- Tidak membuat video. Video tetap kamu buat dulu / dari Ejaa.
+- Tidak membuat judul otomatis di dalam web. Judul tetap dari Ejaa/Muse,
+  lalu kamu tempel ke web ini.
+- v1 ini baru YouTube. TikTok/Instagram/Facebook menyusul.
+
+Waktu yang dibutuhkan pertama kali: 30-60 menit, santai.
+Setelah itu, tiap upload cuma 2 menit.
+
+Yang kamu butuhkan:
+- Komputer Windows, internet
+- Akun Google yang sama dengan channel YouTube-mu
+- Video untuk dites (pakai video pendek dulu, 10-30 detik, supaya cepat)
+
+========================================
+1. DOWNLOAD DAN EKSTRAK ZIP
+========================================
+1. Download file ejaa-publish-web.zip yang dikirim Muse.
+2. Klik kanan file zip itu -> Extract All / Ekstrak Semua.
+3. Pilih lokasi: C:\ejaa-publish
+   Kalau belum ada folder itu, buat dulu di File Explorer:
+   buka drive C:, klik kanan -> New -> Folder, namai ejaa-publish.
+4. Hasilnya di dalam C:\ejaa-publish harus ada:
+   - server.js
+   - package.json
+   - .env.example
+   - CARA_PASANG.txt
+   - PANDUAN_GOOGLE_CLOUD.txt
+   - PANDUAN_PEMULA_LENGKAP.txt (file ini)
+   - ROADMAP.md
+   - folder public (di dalamnya index.html)
+   - folder uploads (kosong, nanti terisi video)
+   Kalau file-file itu tidak ada, berarti kamu salah ekstrak
+   (biasanya jadi folder di dalam folder). Pindahkan isinya ke C:\ejaa-publish.
+
+========================================
+2. INSTALL NODE.JS (MESINNYA)
+========================================
+Node.js itu program yang menjalankan server web ini.
+Tanpa ini, server.js tidak bisa jalan. Install sekali saja.
+
+1. Buka browser, pergi ke https://nodejs.org
+2. Klik tombol hijau "LTS" (bukan Current). Download file .msi-nya.
+3. Double-klik file .msi itu.
+   - Next -> centang "I accept" -> Next -> Next -> Install.
+   - Tunggu sampai selesai, klik Finish.
+   - Jangan ubah apa pun di instalasi, biarkan default.
+4. Tutup semua jendela CMD kalau ada yang terbuka, lalu buka CMD baru:
+   - Tekan tombol Windows di keyboard, ketik cmd, tekan Enter.
+   - Layar hitam muncul, itu CMD.
+5. Ketik ini, lalu Enter:
+     node --version
+   Harus muncul seperti: v22.x.x atau v20.x.x
+   Lalu ketik:
+     npm --version
+   Harus muncul seperti: 10.x.x
+6. Kalau muncul "node is not recognized" / tidak dikenali:
+   - Tutup CMD, restart komputer, buka CMD lagi, coba lagi.
+   - Kalau masih gagal, Node.js belum terpasang benar. Ulangi langkah 2-3.
+   - Jangan lanjut ke langkah 3 sebelum dua perintah di atas berhasil.
+
+========================================
+3. BUKA CMD DI DALAM FOLDER EJAA PUBLISH
+========================================
+Cara paling gampang:
+1. Buka File Explorer, masuk ke C:\ejaa-publish
+2. Klik kotak alamat di atas (yang tulisannya C:\ejaa-publish),
+   hapus isinya, ketik: cmd
+   lalu tekan Enter.
+3. CMD hitam terbuka, dan di baris pertamanya tertulis C:\ejaa-publish>
+   Itu tandanya kamu sudah di folder yang benar.
+   Kalau tertulis C:\Users\NamaKamu>, berarti kamu salah folder.
+   Ulangi langkah 1-2.
+
+Semua perintah di panduan ini diketik di CMD ini.
+
+========================================
+4. INSTALL LIBRARY (NPM INSTALL)
+========================================
+1. Di CMD yang sudah di C:\ejaa-publish, ketik:
+     npm install
+   lalu Enter.
+2. Tunggu 1-3 menit. Layar akan menampilkan banyak baris download.
+   Itu normal. Jangan tutup CMD.
+3. Kalau selesai, muncul baris terakhir seperti:
+     added 100 packages
+   dan kembali ke C:\ejaa-publish>
+4. Di File Explorer, sekarang muncul folder baru: node_modules
+   Itu isinya library yang dibutuhkan server. Jangan dihapus.
+5. Kalau muncul error merah "npm ERR!":
+   - Cek internetmu, coba lagi: npm install
+   - Kalau masih error, screenshot baris merahnya, kirim ke Muse.
+
+========================================
+5. BUAT KUNCI DI GOOGLE CLOUD (PALING PENTING)
+========================================
+Lakukan di browser Chrome/Edge, login dengan akun Google yang
+sama dengan channel YouTube-mu. Jangan pakai akun Google lain.
+
+Langkah 5A — Buat Project:
+1. Buka https://console.cloud.google.com
+2. Di kiri atas ada kotak nama project, klik itu.
+   Kalau baru pertama kali, isinya "Select a project" / "My First Project".
+3. Klik "New Project" / "Project Baru" di kanan atas kotak itu.
+4. Project name: ketik Ejaa Publish
+5. Klik Create / Buat. Tunggu 10-30 detik sampai project jadi.
+6. Pastikan di kiri atas sekarang tertulis "Ejaa Publish".
+   Kalau masih project lama, klik lagi kotak itu dan pilih Ejaa Publish.
+
+Langkah 5B — Aktifkan YouTube Data API v3:
+1. Di menu kiri (tiga garis), pilih "APIs & Services" -> "Library".
+   Kalau menu kiri tidak kelihatan, klik ikon tiga garis di kiri atas.
+2. Di kotak Search, ketik: YouTube Data API v3
+3. Klik hasilnya yang bernama "YouTube Data API v3".
+4. Klik tombol biru "Enable" / "Aktifkan".
+5. Tunggu sampai tombolnya berubah jadi "Manage" / "Kelola".
+   Itu tandanya API sudah aktif.
+
+Langkah 5C — OAuth Consent Screen (izin aplikasi):
+1. Menu kiri -> "APIs & Services" -> "OAuth consent screen".
+2. User Type: pilih "External", klik Create / Buat.
+3. App information:
+   - App name: Ejaa Publish
+   - User support email: pilih emailmu
+   - Developer contact information: isi emailmu juga
+   - Kosongkan yang lain.
+4. Klik "Save and Continue" sampai selesai (3 halaman).
+   Di halaman Scopes dan Test users, jangan bingung:
+   - Scopes: klik Save and Continue saja, tidak usah tambah apa-apa.
+   - Test users: klik "Add Users", masukkan emailmu sendiri
+     (email yang sama dengan channel YouTube-mu), klik Add, lalu Save.
+   Ini penting: kalau emailmu tidak ada di Test users, nanti login ditolak.
+5. Kembali ke Dashboard OAuth consent screen.
+
+Langkah 5D — Buat Client ID dan Client Secret:
+1. Menu kiri -> "APIs & Services" -> "Credentials".
+2. Klik "+ Create Credentials" di atas -> pilih "OAuth client ID".
+3. Application type: pilih "Web application".
+4. Name: Ejaa Publish Web
+5. Authorized redirect URIs:
+   - Klik "Add URI"
+   - Ketik PERSIS ini, jangan tambah spasi, jangan tambah garis miring di akhir:
+       http://localhost:3000/auth/youtube/callback
+   - Huruf besar/kecil harus sama persis.
+6. Klik Create / Buat.
+7. Muncul kotak "OAuth client created" berisi:
+   - Client ID (panjang, diakhiri .apps.googleusercontent.com)
+   - Client Secret (pendek, diawali GOCSPX-)
+8. Klik tombol Copy di samping masing-masing, tempel dulu ke Notepad
+   sementara. Atau klik Download JSON, simpan baik-baik.
+   JANGAN kirim Client Secret ini ke siapa pun di chat umum,
+   dan jangan posting screenshot yang menampilkan Secret itu.
+   Ke Muse pun jangan dikirim — cukup simpan di komputermu.
+
+Kalau kamu salah ketik redirect URI, nanti muncul error
+"redirect_uri_mismatch". Perbaikannya: kembali ke Credentials,
+klik nama OAuth client-mu, edit Authorized redirect URIs,
+samakan persis seperti di atas, Save.
+
+========================================
+6. BUAT FILE .ENV (KERTAS KUNCI RAHASIA)
+========================================
+File .env itu tempat menyimpan kunci Google-mu di komputermu.
+Tanpa file ini, server tidak tahu kunci apa yang dipakai.
+
+1. Di File Explorer C:\ejaa-publish, cari file .env.example
+   Kalau file itu tidak kelihatan, klik View -> centang "File name extensions"
+   dan "Hidden items", karena file yang diawali titik kadang tersembunyi.
+2. Klik kanan .env.example -> Copy, lalu Paste di folder yang sama,
+   lalu Rename hasil copy-nya menjadi .env
+   (bukan .env.txt, bukan .env.example lagi — persis .env)
+   Cara rename yang aman:
+   - Klik kanan file copy-nya -> Rename, ketik .env, Enter.
+   - Kalau Windows bertanya, klik Yes.
+3. Klik kanan file .env -> Open with -> Notepad.
+4. Isinya seperti ini, ganti bagian "isi-..." dengan kunci aslimu:
+     GOOGLE_CLIENT_ID=isi-client-id-dari-google-cloud
+     GOOGLE_CLIENT_SECRET=isi-client-secret-dari-google-cloud
+     GOOGLE_REDIRECT_URI=http://localhost:3000/auth/youtube/callback
+     PORT=3000
+   Contoh setelah diisi (ini contoh palsu, jangan pakai ini):
+     GOOGLE_CLIENT_ID=123456789-abc.apps.googleusercontent.com
+     GOOGLE_CLIENT_SECRET=GOCSPX-contoh123
+   - Jangan ada spasi sebelum/sesudah tanda =
+   - Jangan ada tanda petik
+   - Jangan ada spasi di ujung baris
+5. File -> Save, tutup Notepad.
+6. File .env ini RAHASIA. Jangan di-upload ke mana-mana,
+   jangan dikirim ke orang lain, jangan di-screenshot isinya.
+
+========================================
+7. JALANKAN SERVER DAN HUBUNGKAN YOUTUBE
+========================================
+1. Di CMD yang sudah di C:\ejaa-publish, ketik:
+     npm start
+   lalu Enter.
+2. Harus muncul baris:
+     Ejaa Publish Web jalan di http://localhost:3000
+   Kalau muncul error "GOOGLE_CLIENT_ID is not defined" atau sejenisnya,
+   berarti file .env belum benar. Tutup CMD (Ctrl+C), cek lagi langkah 6.
+3. Buka browser, ketik di address bar:
+     http://localhost:3000
+   lalu Enter. Harus muncul halaman "Ejaa Publish".
+   Kalau browser bilang "tidak dapat dijangkau", berarti server belum jalan.
+   Cek CMD: apakah masih menampilkan baris di langkah 2?
+4. Di halaman itu, klik "Hubungkan YouTube".
+5. Pilih akun Google channel YouTube-mu, klik Allow / Izinkan.
+6. Kalau muncul peringatan "Google hasn't verified this app":
+   - Ini NORMAL untuk aplikasi buatan sendiri.
+   - Klik "Advanced" di bawah, lalu "Go to Ejaa Publish (unsafe)".
+   - Lanjutkan Allow.
+   - Kalau muncul "Access blocked", berarti emailmu belum ada di Test users.
+     Kembali ke langkah 5C, tambahkan emailmu, coba lagi.
+7. Kalau berhasil, browser menampilkan:
+   "YouTube sudah terhubung. Tutup tab ini, kembali ke web Ejaa Publish."
+8. Di folder C:\ejaa-publish sekarang muncul file baru: tokens.json
+   Itu token YouTube-mu. JANGAN dibagikan ke siapa pun.
+9. Biarkan CMD tetap terbuka selama kamu memakai web ini.
+   Kalau CMD ditutup, webnya mati. Untuk mematikan dengan sengaja,
+   tekan Ctrl+C di CMD.
+
+========================================
+8. UPLOAD PERTAMA — TES DENGAN VIDEO PENDEK
+========================================
+Jangan langsung tes dengan video 1 jam. Pakai video pendek dulu.
+
+1. Siapkan video tes 10-30 detik di komputermu, misal hasil render kecil.
+2. Di http://localhost:3000, isi form Upload Video:
+   - Pilih file video itu.
+   - Title / Judul: ketik judul tes, misal "Tes Ejaa Publish 1"
+   - Description: ketik "Video tes dari Ejaa Publish"
+   - Tags: ketik misal tes, ejaa
+3. Klik "Upload ke Web Ini". Tunggu sampai muncul di Antrean di bawah.
+   Status awal: "siap".
+4. Di antrean itu, klik "Publish Sekarang".
+   Tunggu 30 detik - 2 menit (tergantung ukuran video dan internet).
+   Jangan tutup browser/CMD selama upload ke YouTube.
+5. Kalau berhasil, muncul link:
+   https://www.youtube.com/watch?v=...
+   Klik link itu. Videomu harus sudah ada di YouTube.
+   Cek juga di YouTube Studio -> Content, videonya ada di sana.
+6. Kalau mau jadwalkan (bukan langsung terbit):
+   - Di antrean, isi kotak tanggal/jam di samping tombol Jadwalkan,
+     misal besok jam 19:00, lalu klik "Jadwalkan".
+   - Status jadi "terjadwal". Video akan terbit otomatis di jam itu,
+     TAPI komputermu/server harus tetap jalan sampai jam itu?
+     Sebenarnya tidak: setelah dijadwalkan, YouTube yang menyimpan
+     jadwalnya. Tapi untuk amannya, jangan hapus video dari folder uploads.
+
+========================================
+9. CARA PAKAI SEHARI-HARI
+========================================
+1. Buat video seperti biasa (dari Ejaa / editor videomu).
+2. Minta ke Muse/Ejaa: judul anti-spam, deskripsi, hashtag.
+   Contoh yang sudah jadi di Ejaa, salin dari paket siap posting.
+3. Buka CMD di C:\ejaa-publish, ketik npm start, buka http://localhost:3000
+4. Upload video, tempel judul/deskripsi/hashtag itu, Publish / Jadwalkan.
+5. Salin link YouTube yang muncul, catat di Ejaa / bagikan ke medsos lain.
+
+Catatan kuota: YouTube gratis 10.000 unit/hari, 1 upload = 1.600 unit.
+Jadi sekitar 6 video per hari. Kalau kamu upload lebih dari itu dalam
+sehari, YouTube akan menolak sampai besok. Itu batas Google, bukan
+batas web ini.
+
+========================================
+10. KALAU ERROR — CARI BARIS INI DULU
+========================================
+- "node is not recognized"
+  Node.js belum terpasang / CMD dibuka sebelum install.
+  Restart komputer, buka CMD baru, coba node --version lagi.
+
+- "npm install" gagal / merah
+  Cek internet, coba lagi npm install. Screenshot baris merahnya ke Muse.
+
+- "redirect_uri_mismatch" saat hubungkan YouTube
+  Redirect URI di Google Cloud tidak sama persis dengan di .env.
+  Harus: http://localhost:3000/auth/youtube/callback
+  Perbaiki di Credentials -> OAuth client -> Authorized redirect URIs.
+
+- "Access blocked: This app's request is invalid" / "unverified app"
+  Emailmu belum di Test users. Tambahkan di OAuth consent screen -> Test users.
+
+- "YouTube belum terhubung" saat klik Publish
+  Klik Hubungkan YouTube dulu, sampai muncul "YouTube sudah terhubung".
+
+- "Quota exceeded" / kuota habis
+  Kamu sudah upload sekitar 6 video hari ini. Tunggu besok, atau ajukan
+  kenaikan kuota di Google Cloud (gratis, perlu verifikasi).
+
+- Port 3000 sudah dipakai / "EADDRINUSE"
+  Ada server lain jalan di port 3000. Tutup CMD lain, atau ganti PORT di .env
+  jadi 3001, dan ubah juga redirect URI di Google Cloud jadi
+  http://localhost:3001/auth/youtube/callback
+
+- Video gagal terbit, status "gagal"
+  Cek di antrean, klik lagi Publish. Cek ukuran video (maks 4 GB di web ini,
+  YouTube sendiri bisa lebih besar, tapi web ini membatasi 4 GB),
+  cek format video (MP4 paling aman).
+
+Kalau tidak ada di daftar ini: screenshot layar CMD + layar browser,
+kirim ke Muse, tulis langkah terakhir yang kamu lakukan.
+
+========================================
+11. KEAMANAN — BACA INI
+========================================
+- Jangan bagikan file .env dan tokens.json ke siapa pun.
+  Siapa pun yang punya itu bisa upload ke channel YouTube-mu.
+- Jangan upload video orang lain tanpa izin. Pakai hanya video milikmu
+  atau yang kamu memang jadi clipper resminya.
+- Kalau komputermu dipakai orang lain, tutup CMD (Ctrl+C) setelah selesai,
+  supaya webnya tidak jalan terus.
+
+========================================
+12. LANJUTAN — TIKTOK / INSTAGRAM / FACEBOOK
+========================================
+Itu ada di ROADMAP.md. Singkatnya, masing-masing butuh:
+- TikTok: daftar di TikTok for Developers, Content Posting API, app review.
+- Instagram: akun Business/Creator + Facebook Page + Meta Developers app.
+- Facebook: Meta Developers app + Page.
+Tidak bisa dikerjakan dengan satu klik, dan tidak bisa dipalsukan.
+Kerjakan YouTube dulu sampai lancar, baru kita tambah satu platform
+berikutnya, supaya kalau ada error, ketahuan platform mana yang salah.

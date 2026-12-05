@@ -1,0 +1,46 @@
+CARA HUBUNG EJAA ENTERPRISE DENGAN EJAA PUBLISH WEB
+Untuk Joko, 2026-12-05. Versi ini v2 dari paket Ejaa Publish Web.
+
+KENAPA TIDAK LANGSUNG OTOMATIS 100%?
+Ejaa Enterprise itu web yang jalan di Muse (online), sedangkan
+Ejaa Publish Web itu server yang jalan di komputermu (localhost:3000).
+Web online tidak bisa langsung masuk ke komputermu — itu memang
+aturan keamanan browser/internet. Jadi hubungannya lewat file paket:
+Ejaa menyiapkan paket, kamu impor paket itu ke Ejaa Publish Web
+dengan 2 klik. Itu yang paling aman dan benar-benar jalan.
+
+ALUR LENGKAPNYA:
+1. Di Ejaa Enterprise, kerjakan proyek seperti biasa:
+   upload gambar/musik, TARA analisis tren, DITO buatkan judul
+   anti-spam, deskripsi, hashtag, dan jadwal.
+2. Di paket Siap Posting di Ejaa, klik "Kirim Paket ke Ejaa Publish".
+   - Ejaa mengunduh file paket-ejaa.json
+   - Di Ejaa juga ada tombol "Buka Ejaa Publish Web" dan
+     alamat web publish (bawaan http://localhost:3000, bisa diubah)
+3. Pastikan server Ejaa Publish Web jalan di komputermu:
+   CMD di folder ini, ketik npm start, buka http://localhost:3000
+4. Di Ejaa Publish Web, bagian "Impor Paket dari Ejaa Enterprise":
+   pilih file paket-ejaa.json yang baru diunduh.
+   Judul, deskripsi, hashtag, dan jadwal terisi otomatis.
+5. Di bagian Upload Video di bawahnya, pilih file videonya,
+   lalu klik "Upload ke Web Ini".
+6. Di Antrean, klik Publish Sekarang atau Jadwalkan.
+   Link YouTube muncul di antrean.
+
+CATATAN:
+- File paket-ejaa.json isinya hanya teks (judul, deskripsi, hashtag,
+  jadwal, nama file video). Bukan videonya. Videonya tetap kamu
+  pilih di langkah 5.
+- Kalau kamu ubah judul/deskripsi di Ejaa setelah impor, impor ulang
+  paket barunya — paket lama di antrean tidak berubah otomatis.
+- Status YouTube di Ejaa Publish Web harus Terhubung dulu
+  (sudah berhasil di akun tes, lihat panduan sebelumnya).
+- Nanti kalau pindah ke akun utama, ikuti PANDUAN_GANTI_KE_AKUN_UTAMA.txt.
+  Paket Ejaa tidak berubah — yang berubah hanya akun YouTube yang terhubung.
+
+FILE YANG BERUBAH DI V2 INI:
+- server.js: tambah endpoint POST /api/import-package
+- public/index.html: tambah bagian Impor Paket dari Ejaa Enterprise
+- File baru ini: CARA_HUBUNG_EJAA.txt
+- Ejaa Enterprise (artefak web): tambah panel hubung ke Ejaa Publish Web
+  di paket Siap Posting — sedang dikerjakan, nanti aku kabari kalau sudah jadi.
