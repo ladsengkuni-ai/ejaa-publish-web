@@ -32,7 +32,9 @@ const PUBLISH_PASSWORD = process.env.PUBLISH_PASSWORD || '';
 app.post('/api/login', (req, res) => {
   if (!PUBLISH_PASSWORD) return res.json({ ok: true });
   if (req.body && req.body.password === PUBLISH_PASSWORD) {
-    res.cookie('ejaa_key', PUBLISH_PASSWORD, { httpOnly: true, sameSite: 'lax', maxAge: 30*24*3600*1000 });
+    // Nilai cookie di-encode supaya kata sandi dengan spasi / simbol
+    // tidak merusak cookie dan login tidak diam-diam gagal.
+    res.cookie('ejaa_key', encodeURIComponent(PUBLISH_PASSWORD), { httpOnly: true, sameSite: 'lax', maxAge: 30*24*3600*1000 });
     return res.json({ ok: true });
   }
   res.status(401).json({ ok: false, error: 'Kata sandi salah' });
@@ -41,7 +43,10 @@ app.use((req, res, next) => {
   if (!PUBLISH_PASSWORD) return next();
   if (req.path === '/login.html' || req.path === '/api/login' || req.path.startsWith('/auth/youtube')) return next();
   const cookie = req.headers.cookie || '';
-  if (cookie.includes('ejaa_key=' + PUBLISH_PASSWORD)) return next();
+  const key = cookie.split(';').map(s => s.trim()).find(s => s.startsWith('ejaa_key='));
+  if (key) {
+    try { if (decodeURIComponent(key.slice('ejaa_key='.length)) === PUBLISH_PASSWORD) return next(); } catch { /* abaikan cookie rusak */ }
+  }
   if (req.path.startsWith('/api/')) return res.status(401).json({ ok: false, error: 'Login dulu di /login.html' });
   return res.redirect('/login.html');
 });
