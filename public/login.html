@@ -65,6 +65,14 @@
 <circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
 <path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
 </svg><b>DITO</b><span>Paket Posting</span></div></div><p>Web ini online dan dikunci. Masukkan kata sandi.</p>
-<input type="password" id="pw" placeholder="Kata sandi"><button onclick="login()">Masuk</button><div id="info"></div>
-<script>async function login(){try{const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})}); const r=await res.json().catch(()=>({ok:false,error:'Server tidak menjawab, coba lagi'})); if(r.ok) location.href='/'; else document.getElementById('info').textContent=r.error||'Kata sandi salah';}catch(e){document.getElementById('info').textContent='Tidak bisa terhubung ke server, coba lagi.';}}</script>
+<form method="POST" action="/api/login">
+<input type="password" name="password" placeholder="Kata sandi" required>
+<button>Masuk</button>
+</form>
+<div id="info"></div>
+<script>
+if(new URLSearchParams(location.search).get('error')==='1'){
+  document.getElementById('info').textContent = 'Kata sandi salah. Coba lagi.';
+}
+</script>
 </body></html>
