@@ -42,6 +42,16 @@ app.post('/api/login', (req, res) => {
 app.use((req, res, next) => {
   if (!PUBLISH_PASSWORD) return next();
   if (req.path === '/login.html' || req.path === '/api/login' || req.path.startsWith('/auth/youtube')) return next();
+  // Kirim Langsung dari Ejaa Enterprise: cookie login tidak ikut terkirim
+  // lintas situs, jadi Ejaa mengirim kunci lewat ?key= atau header
+  // x-publish-key (isinya sama dengan PUBLISH_PASSWORD). Tanpa kunci yang
+  // benar, endpoint ini tetap tertutup. Status YouTube (hanya boolean)
+  // boleh dibaca tanpa login supaya tombol Cek Status di Ejaa bekerja.
+  if (req.path === '/api/youtube/status') return next();
+  if (req.path === '/api/import-package') {
+    const key = req.query.key || req.headers['x-publish-key'];
+    if (key && key === PUBLISH_PASSWORD) return next();
+  }
   const cookie = req.headers.cookie || '';
   const key = cookie.split(';').map(s => s.trim()).find(s => s.startsWith('ejaa_key='));
   if (key) {
