@@ -1,17 +1,149 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ejaa Publish — Web Sendiri</title>
-<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px}input,textarea,select,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box}button{background:#111;color:#fff;border:0;cursor:pointer}.job{border:1px solid #ddd;padding:12px;margin:10px 0}</style>
+<style>
+:root{--bg:#fffdf5;--ink:#111827;--muted:#6b7280;--card:#fff;--line:#fde68a;--brand:#f59e0b;--brand2:#d97706;--green:#15803d;--greenbg:#dcfce7;--amberbg:#fef3c7}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,#111827,#1f2937 55%,#b45309);color:#fff;padding:28px 20px 32px}
+.logo{display:flex;align-items:center;gap:16px}
+.logo img{width:96px;height:96px;object-fit:cover;border-radius:50%;background:#fff;border:3px solid #f59e0b;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+header .wrap,main{max-width:760px;margin:0 auto}
+header h1{margin:0;font-size:28px;letter-spacing:.2px}
+header h1 span{color:#fbbf24}
+header p{margin:8px 0 0;color:#d6d3d1;font-size:15px}
+nav{display:flex;gap:16px;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0}
+nav a{color:#111827;text-decoration:none;font-weight:600;font-size:14px}
+nav a.active{color:var(--ink);border-bottom:2px solid var(--brand);padding-bottom:2px}
+main{padding:20px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 16px;box-shadow:0 2px 8px rgba(245,158,11,.12)}
+.card h2{margin:0 0 6px;font-size:18px}
+.card p{margin:6px 0;color:var(--muted);font-size:14px;line-height:1.5}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.pill.ok{background:var(--greenbg);color:var(--green)}
+.pill.no{background:var(--amberbg);color:#92400e}
+input,textarea,select{width:100%;padding:11px 12px;margin:6px 0;border:1px solid #d6d3d1;border-radius:10px;font:inherit;background:#fff}
+button{padding:11px 16px;margin:6px 6px 6px 0;border:0;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;background:var(--brand);color:#111827;box-shadow:0 2px 6px rgba(245,158,11,.4)}
+button:hover{background:var(--brand2);color:#fff}
+button.ghost{background:#fff;color:var(--ink);border:1px solid #d6d3d1}
+button:disabled{opacity:.45;cursor:not-allowed}
+.job{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
+.job b{font-size:15px}
+.job .meta{color:var(--muted);font-size:13px;margin:4px 0}
+.job a{color:var(--brand);word-break:break-all}
+.schedule-note{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:0 0 32px}
+.team{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.chibi{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:8px 6px 6px;width:74px}
+.chibi b{color:#fff;font-size:12px}
+.chibi span{color:#e7e5e4;font-size:10px;text-align:center;line-height:1.2}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.stat{flex:1;min-width:100px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--brand)}
+.stat span{font-size:12px;color:var(--muted)}
+.analy{display:flex;gap:12px;align-items:flex-start}
+.analy .bubble{flex:1}
+.vid{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+.vid a{color:var(--ink);text-decoration:none;font-weight:600}
+.vid small{color:var(--muted)}
+</style>
 </head><body>
-<nav><a href="/">Ejaa Publish</a> <a href="/ejaa.html">Ejaa Enterprise (lokal)</a></nav>
-<h1>Ejaa Publish</h1>
-<p>Web publish milikmu sendiri. Upload video di sini, isi judul / deskripsi / hashtag (dari Ejaa atau Muse), lalu publish atau jadwalkan ke YouTube.</p>
-<p>Status YouTube: <b id="status">mengecek…</b> <a href="/auth/youtube"><button type="button">Hubungkan YouTube</button></a></p>
+<header><div class="wrap"><div class="logo"><img src="/logo-ejaa.jpg" alt="Logo Ejaa Enterprise"><div><h1>Ejaa <span>Publish</span></h1>
+<p>Web publish milikmu sendiri. Video dari Ejaa datang lengkap dengan judul, deskripsi, hashtag, dan jadwal riset — kamu tinggal klik posting.</p></div></div>
+<div class="team"><div class="chibi"><svg viewBox="0 0 64 84" width="52" height="68" aria-label="TARA">
+<rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/>
+<rect x="14" y="40" width="36" height="22" rx="6" fill="#f59e0b"/>
+<rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/>
+<rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/>
+<path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#7c2d12"/>
+<circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/>
+<circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/>
+<circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
+<path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg><b>TARA</b><span>Analis Tren</span></div><div class="chibi"><svg viewBox="0 0 64 84" width="52" height="68" aria-label="RAKA">
+<rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/>
+<rect x="14" y="40" width="36" height="22" rx="6" fill="#3b82f6"/>
+<rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/>
+<rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/>
+<path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#1e3a8a"/>
+<circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/>
+<circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/>
+<circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
+<path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg><b>RAKA</b><span>Kreator Ide</span></div><div class="chibi"><svg viewBox="0 0 64 84" width="52" height="68" aria-label="SASA">
+<rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/>
+<rect x="14" y="40" width="36" height="22" rx="6" fill="#ec4899"/>
+<rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/>
+<rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/>
+<path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#831843"/>
+<circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/>
+<circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/>
+<circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
+<path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg><b>SASA</b><span>Penulis Naskah</span></div><div class="chibi"><svg viewBox="0 0 64 84" width="52" height="68" aria-label="VINO">
+<rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/>
+<rect x="14" y="40" width="36" height="22" rx="6" fill="#22c55e"/>
+<rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/>
+<rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/>
+<path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#14532d"/>
+<circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/>
+<circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/>
+<circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
+<path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg><b>VINO</b><span>Editor Visual</span></div><div class="chibi"><svg viewBox="0 0 64 84" width="52" height="68" aria-label="QILA">
+<rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/>
+<rect x="14" y="40" width="36" height="22" rx="6" fill="#a78bfa"/>
+<rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/>
+<rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/>
+<path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#4c1d95"/>
+<circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/>
+<circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/>
+<circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
+<path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg><b>QILA</b><span>Quality Control</span></div><div class="chibi"><svg viewBox="0 0 64 84" width="52" height="68" aria-label="DITO">
+<rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/>
+<rect x="14" y="40" width="36" height="22" rx="6" fill="#f97316"/>
+<rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/>
+<rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/>
+<path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#78350f"/>
+<circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/>
+<circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/>
+<circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/>
+<path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg><b>DITO</b><span>Paket Posting</span></div></div></div></header>
+<div style="height:10px;background:linear-gradient(90deg,#f59e0b,#f97316,#fbbf24);border-radius:0 0 50% 50%/0 0 100% 100%;margin:0 0 4px"></div>
+<nav><a href="/" class="active">Ejaa Publish</a><a href="/ejaa.html">Ejaa Enterprise (lokal)</a></nav>
+<main>
+<div class="card">
+<h2>Status YouTube</h2>
+<p><span class="pill ok" id="status">mengecek…</span></p>
+<a href="/auth/youtube"><button type="button" class="ghost">Hubungkan YouTube</button></a>
+</div>
+
+<div class="card">
+<h2>Perkembangan Channel</h2>
+<div class="analy">
+<svg viewBox="0 0 64 84" width="56" height="74" aria-label="TARA"><rect x="22" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="34" y="58" width="8" height="18" rx="3" fill="#3f3f46"/><rect x="14" y="40" width="36" height="22" rx="6" fill="#f59e0b"/><rect x="8" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="49" y="42" width="7" height="16" rx="3" fill="#f2c89b"/><rect x="12" y="6" width="40" height="38" rx="10" fill="#f2c89b"/><path d="M12 16 Q12 4 32 4 Q52 4 52 16 L52 12 L12 12 Z" fill="#7c2d12"/><circle cx="24" cy="26" r="4" fill="#1c1917"/><circle cx="40" cy="26" r="4" fill="#1c1917"/><circle cx="25.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="41.5" cy="24.5" r="1.4" fill="#fff"/><circle cx="18" cy="33" r="3" fill="#fda4af" opacity=".7"/><circle cx="46" cy="33" r="3" fill="#fda4af" opacity=".7"/><path d="M28 34 Q32 37 36 34" stroke="#1c1917" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+<div class="bubble"><p id="analy-text">TARA sedang mengecek channel-mu…</p>
+<div class="stats" id="analy-stats" style="display:none">
+<div class="stat"><b id="st-sub">–</b><span>Subscriber</span></div>
+<div class="stat"><b id="st-view">–</b><span>Total ditonton</span></div>
+<div class="stat"><b id="st-vid">–</b><span>Video</span></div>
+</div>
+<div id="analy-recent"></div></div>
+</div>
+</div>
+
+<div class="card">
 <h2>Impor Paket dari Ejaa Enterprise</h2>
-<p>Di Ejaa Enterprise, di paket Siap Posting, klik <b>Kirim Paket ke Ejaa Publish</b> untuk mengunduh <b>paket-ejaa.json</b>. Lalu pilih file itu di sini — judul, deskripsi, hashtag, dan jadwal terisi otomatis. Setelah itu pilih file videonya di bawah dan Upload.</p>
+<p>Paket dari Ejaa biasanya sudah terkirim langsung. Kalau belum, di Ejaa klik <b>Kirim Paket ke Ejaa Publish</b> untuk mengunduh <b>paket-ejaa.json</b>, lalu pilih file itu di sini — judul, deskripsi, hashtag, dan jadwal riset terisi otomatis.</p>
 <input type="file" id="paket" accept=".json,application/json">
 <div id="paket-info"></div>
+</div>
+
+<div class="card">
 <h2>Upload Video</h2>
+<p>Untuk video yang tidak datang dari Ejaa. Isi judul anti-spam, deskripsi, dan hashtag, lalu upload.</p>
 <form id="f" enctype="multipart/form-data">
 <input type="file" name="video" accept="video/*" required>
 <input name="title" placeholder="Judul (anti-spam, dari Ejaa)" required>
@@ -19,19 +151,46 @@
 <input name="tags" placeholder="Hashtag, pisah koma — misal: lofi, musik santai, 1 jam">
 <button>Upload ke Web Ini</button>
 </form>
+</div>
+
+<div class="card">
 <h2>Antrean</h2>
+<p>Paket yang sudah lengkap tinggal diklik <b>Publish Sekarang</b>, atau <b>Jadwalkan</b> mengikuti jadwal riset yang sudah terisi.</p>
 <div id="jobs"></div>
+</div>
+</main>
+<footer>Ejaa Publish — web publish milik Joko, tanpa langganan.</footer>
 <script>
+function toLocal(iso){ try{ const d=new Date(iso); if(isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); }catch(e){ return ''; } }
 async function load(){
   const s = await fetch('/api/youtube/status').then(r=>r.json());
-  document.getElementById('status').textContent = s.connected ? 'Terhubung' : 'Belum terhubung';
+  const st = document.getElementById('status');
+  st.textContent = s.connected ? 'Terhubung' : 'Belum terhubung';
+  st.className = 'pill ' + (s.connected ? 'ok' : 'no');
+  try{
+    const a = await fetch('/api/youtube/analytics').then(r=>r.json());
+    const fmt = n => Number(n||0).toLocaleString('id-ID');
+    if(a.ok && a.channel){
+      const c = a.channel;
+      document.getElementById('analy-text').textContent = 'Channel ' + c.name + ' — ini perkembanganmu sejauh ini:';
+      document.getElementById('analy-stats').style.display = 'flex';
+      document.getElementById('st-sub').textContent = fmt(c.subscribers);
+      document.getElementById('st-view').textContent = fmt(c.views);
+      document.getElementById('st-vid').textContent = fmt(c.videos);
+      document.getElementById('analy-recent').innerHTML = (c.recent||[]).map(v=>`<div class="vid"><a href="${v.url}" target="_blank">${v.title}</a><br><small>${fmt(v.views)} ditonton • ${fmt(v.likes)} suka</small></div>`).join('') || '<p>Belum ada video terbaru yang bisa dibaca.</p>';
+    } else {
+      document.getElementById('analy-text').textContent = 'Analitik belum bisa dibaca: ' + (a.error || 'YouTube belum terhubung') + '.';
+    }
+  }catch(e){ document.getElementById('analy-text').textContent = 'Analitik belum bisa dibaca saat ini.'; }
   const jobs = await fetch('/api/jobs').then(r=>r.json());
   document.getElementById('jobs').innerHTML = jobs.map(j=>{
     const noFile = !j.file;
-    return `<div class="job"><b>${j.title||j.filename}</b><br>Status: ${j.status}
-    ${j.youtubeUrl?`<br><a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a>`:''}
-    ${noFile?`<br><b>Paket ini belum ada file videonya.</b><br><input type="file" id="v-${j.id}" accept="video/*"><button onclick="uploadToJob('${j.id}')">Upload Video untuk Paket Ini</button>`:''}
-    <br><input type="datetime-local" id="t-${j.id}">
+    const sched = j.publishAt ? toLocal(j.publishAt) : '';
+    return `<div class="job"><b>${j.title||j.filename}</b><div class="meta">Status: ${j.status}</div>
+    ${j.youtubeUrl?`<a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a>`:''}
+    ${j.publishAt?`<div class="schedule-note">Jadwal riset: ${new Date(j.publishAt).toLocaleString('id-ID')}</div>`:''}
+    ${noFile?`<b>Paket ini belum ada file videonya.</b><br><input type="file" id="v-${j.id}" accept="video/*"><button onclick="uploadToJob('${j.id}')">Upload Video untuk Paket Ini</button>`:''}
+    <br><input type="datetime-local" id="t-${j.id}" value="${sched}">
     <button onclick="publish('${j.id}',false)" ${noFile?'disabled':''}>Publish Sekarang</button>
     <button onclick="publish('${j.id}',true)" ${noFile?'disabled':''}>Jadwalkan</button></div>`;}).join('') || 'Belum ada video.';
 }
