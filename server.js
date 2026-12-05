@@ -216,13 +216,13 @@ app.get('/api/facebook/analytics', async (req, res) => {
     const infoUrl = new URL(FB_API + '/' + page.id);
     infoUrl.searchParams.set('fields', 'name,followers_count,fan_count');
     infoUrl.searchParams.set('access_token', page.access_token);
-    const info = await (await fetch(infoUrl)).json();
+    const info = await (await fetch(infoUrl, { signal: AbortSignal.timeout(12000) })).json();
     if (info.error) throw new Error(info.error.message || 'Gagal membaca halaman');
     const postsUrl = new URL(FB_API + '/' + page.id + '/posts');
     postsUrl.searchParams.set('fields', 'id,message,created_time,permalink_url,likes.summary(true),comments.summary(true),shares');
     postsUrl.searchParams.set('limit', '10');
     postsUrl.searchParams.set('access_token', page.access_token);
-    const postsData = await (await fetch(postsUrl)).json();
+    const postsData = await (await fetch(postsUrl, { signal: AbortSignal.timeout(12000) })).json();
     const posts = (postsData.data || []).map(po => ({
       id: po.id,
       message: (po.message || '').slice(0, 140),
@@ -246,7 +246,7 @@ app.get('/api/facebook/analytics', async (req, res) => {
       insUrl.searchParams.set('since', String(since));
       insUrl.searchParams.set('until', String(now));
       insUrl.searchParams.set('access_token', page.access_token);
-      const ins = await (await fetch(insUrl)).json();
+      const ins = await (await fetch(insUrl, { signal: AbortSignal.timeout(12000) })).json();
       if (!ins.error && Array.isArray(ins.data)) {
         const sum = (name) => (ins.data.find(d => d.name === name)?.values || []).reduce((a, v) => a + (v.value || 0), 0);
         reach = sum('page_impressions');
