@@ -62,6 +62,16 @@ const upload = multer({
 });
 
 function oauthClient() {
+  // Kalau variabel ini kosong di Railway, Google akan gagal dengan error
+  // "Cannot read properties of undefined (reading 'client_id')" — itu
+  // artinya server jalan tanpa Client ID/Secret. Pesan ini yang ditampilkan,
+  // bukan error aneh dari library Google.
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    throw new Error('GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET tidak terbaca di server. Cek Railway > Variables (harus ada 5 variabel), lalu Redeploy.');
+  }
+  if (!process.env.GOOGLE_REDIRECT_URI) {
+    throw new Error('GOOGLE_REDIRECT_URI tidak terbaca di server. Isi dengan alamat online + /auth/youtube/callback, lalu Redeploy.');
+  }
   return new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
@@ -84,8 +94,11 @@ app.get('/auth/youtube', (req, res) => {
 });
 app.get('/auth/youtube/callback', async (req, res) => {
   try {
+    if (req.query.error) return res.status(400).send('Google menolak: ' + req.query.error + ' — ' + (req.query.error_description || ''));
+    if (!req.query.code) return res.status(400).send('Tidak ada kode dari Google. Ulangi dari tombol Hubungkan YouTube, jangan buka alamat callback ini langsung.');
     const auth = oauthClient();
     const { tokens } = await auth.getToken(req.query.code);
+    if (!tokens) throw new Error('Google tidak mengembalikan token. Coba lagi dari tombol Hubungkan YouTube.');
     fs.writeFileSync(TOKENS, JSON.stringify(tokens, null, 2));
     res.send('YouTube sudah terhubung. Tutup tab ini, kembali ke web Ejaa Publish.');
   } catch (e) {
@@ -93,7 +106,9 @@ app.get('/auth/youtube/callback', async (req, res) => {
   }
 });
 app.get('/api/youtube/status', (req, res) => {
-  res.json({ connected: !!loadTokens() });
+  // configured = Client ID/Secret terbaca di server (tanpa menampilkan isinya).
+  // Kalau configured false, tombol Hubungkan YouTube pasti gagal — perbaiki Variables dulu.
+  res.json({ connected: !!loadTokens(), configured: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) });
 });
 
 // 1b. Terima paket dari Ejaa Enterprise (paket-ejaa.json)
