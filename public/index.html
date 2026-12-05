@@ -219,7 +219,10 @@ function showMoreJobs(){ jobsShown += 24; renderJobs(); }
 async function fetchJobs(){
   for (let a = 0; a < 3; a++) {
     try {
-      const r = await fetch('/api/jobs');
+      const ctrl = new AbortController();
+      const to = setTimeout(()=>ctrl.abort(), 8000);
+      const r = await fetch('/api/jobs', { signal: ctrl.signal });
+      clearTimeout(to);
       if (!r.ok) continue;
       const data = await r.json();
       if (Array.isArray(data)) return data;
