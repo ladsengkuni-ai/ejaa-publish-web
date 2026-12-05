@@ -195,16 +195,23 @@ function renderJobs(){
     if (j.kind === 'photo' && j.batchId && !seenBatch[j.batchId]) {
       seenBatch[j.batchId] = true;
       const n = jobs.filter(x => x.batchId === j.batchId).length;
-      batchHead = `<div style="background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:10px 0"><b>Batch Foto Facebook — ${n} foto</b> · tiap 30 menit<br><button class="publish" style="margin-top:6px" onclick="scheduleBatch('${j.batchId}')">Jadwalkan Semua ke Facebook</button></div>`;
+      const btimes = jobs.filter(x => x.batchId === j.batchId && x.publishAt).map(x => new Date(x.publishAt).getTime()).filter(x => !isNaN(x));
+      const brange = btimes.length ? `<br><small>Jadwal: ${new Date(Math.min(...btimes)).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} → ${new Date(Math.max(...btimes)).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · tiap 30 menit · tidak ada yang langsung terbit</small>` : '';
+      batchHead = `<div style="background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:10px 0"><b>Batch Foto Facebook — ${n} foto</b> · tiap 30 menit${brange}<br><button class="publish" style="margin-top:6px" onclick="scheduleBatch('${j.batchId}')">Jadwalkan Semua ke Facebook</button> <button class="ghost" style="margin-top:6px" onclick="checkDup('${j.batchId}')">Cek Duplikat</button></div>`;
     }
     const sched = j.publishAt ? toLocal(j.publishAt) : '';
+    const schedText = (j.facebookStatus === 'terjadwal' && j.publishAt)
+      ? ` · <b style="color:#15803d">Terjadwal: ${new Date(j.publishAt).toLocaleString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</b>`
+      : j.publishAt
+        ? (new Date(j.publishAt).getTime() < Date.now() ? ` · Jadwal terlewat — akan digeser ke slot berikutnya` : ` · Jadwal: ${new Date(j.publishAt).toLocaleString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`)
+        : '';
     const tag = j.status==='terjadwal' ? '<span class="tag jadwal">Terjadwal</span>' : (noFile ? '<span class="tag draf">Draf</span>' : '<span class="tag siap">Siap Terbit</span>');
     const desc = (j.description||'').length > 140 ? (j.description||'').slice(0,140) + '…' : (j.description||'');
     const tagsArr = Array.isArray(j.tags) ? j.tags : (typeof j.tags === 'string' ? j.tags.split(',').map(s=>s.trim().replace(/^#/,'')).filter(Boolean) : []);
     const tags = tagsArr.map(x=>'#'+x).join(' ');
     const thumbHtml = j.kind === 'photo' ? `<a href="/uploads/${j.file}" target="_blank" title="Lihat foto"><div class="thumb" style="background:#fef3c7;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#92400e" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div></a>` : `<div class="thumb" style="background:${THUMB[i%THUMB.length]}">▶</div>`;
     return batchHead + `<div class="jobrow">${thumbHtml}
-    <div class="info"><b>${j.title||j.filename}</b><small>${j.youtubeUrl?`<a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a><br>`:''}${j.facebookUrl?`<a href="${j.facebookUrl}" target="_blank">${j.facebookUrl}</a><br>`:''}Status: ${j.status}${j.facebookStatus?` · Facebook: ${j.facebookStatus}`:''}${j.publishAt?` · Saran riset: terbit ${new Date(j.publishAt).toLocaleString('id-ID')}`:''}</small>
+    <div class="info"><b>${j.title||j.filename}</b><small>${j.youtubeUrl?`<a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a><br>`:''}${j.facebookUrl?`<a href="${j.facebookUrl}" target="_blank">${j.facebookUrl}</a><br>`:''}Status: ${j.status}${j.facebookStatus?` · Facebook: ${j.facebookStatus}`:''}${schedText}</small>
     ${desc?`<div style="font-size:13px;margin-top:4px">${desc}</div>`:''}
     ${tags?`<div style="font-size:12px;color:var(--accent-text);margin-top:2px">${tags}</div>`:''}
     ${noFile?`<div style="font-size:12px;color:#92400e;margin-top:4px">Video belum terkirim dari Ejaa — kirim ulang dari Ejaa Enterprise.</div>`:''}
@@ -218,6 +225,14 @@ function renderJobs(){
   if (jobs.length > jobsShown) box.innerHTML += `<br><button class="ghost" onclick="showMoreJobs()">Tampilkan ${jobs.length - jobsShown} lagi</button>`;
 }
 function showMoreJobs(){ jobsShown += 24; renderJobs(); }
+async function checkDup(batchId){
+  try{
+    const r = await fetch('/api/check-duplicates').then(r=>r.json());
+    const g = (r.groups||[]).filter(gr => gr.some(it=>it.batchId===batchId));
+    if(!g.length){ alert('Tidak ada foto duplikat di batch ini. Aman dijadwalkan.'); return; }
+    alert('Ditemukan duplikat di batch ini:\n' + g.map(gr => gr.map(i=>i.filename).join(' = ')).join('\n') + '\n\nYang duplikat akan dilewati otomatis saat dijadwalkan, jadi tidak terbit dua kali.');
+  }catch(e){ alert('Gagal memeriksa duplikat. Coba lagi.'); }
+}
 async function fetchJobs(){
   for (let a = 0; a < 3; a++) {
     try {
@@ -334,7 +349,8 @@ async function scheduleBatch(batchId){
   if(!confirm('Jadwalkan semua foto batch ini ke Fanspage Facebook, tiap 30 menit sesuai jadwalnya?')) return;
   const r = await fetch('/api/schedule-photo-batch/'+batchId,{method:'POST'}).then(r=>r.json());
   if(!r.ok && !r.done) return alert('Gagal: '+r.error);
-  alert('Batch selesai: ' + r.done + ' foto terjadwal/terbit' + (r.failed && r.failed.length ? ', ' + r.failed.length + ' gagal — lihat antrean.' : '.'));
+  const range = (r.first && r.last) ? ' Terjadwal ' + new Date(r.first).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' → ' + new Date(r.last).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ', tiap 30 menit. Tidak ada yang langsung terbit.' : '.';
+  alert('Batch selesai: ' + r.done + ' foto terjadwal' + (r.duplicates ? ', ' + r.duplicates + ' duplikat dilewati' : '') + (r.failed && r.failed.length ? ', ' + r.failed.length + ' gagal — lihat antrean.' : range));
   load();
 }
 
