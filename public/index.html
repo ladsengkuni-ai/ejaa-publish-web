@@ -105,7 +105,7 @@ footer a{color:var(--accent-text)}
 <button class="tab" data-tab="facebook">Facebook</button>
 </div>
 <div class="panel active" id="panel-antrean">
-<div class="card"><h4>Antrean Siap Posting</h4><div id="jobs">Memuat antrean…</div></div>
+<div class="card"><h4>Antrean Siap Posting</h4><label style="font-size:13px;display:block;margin:-6px 0 8px"><input type="checkbox" id="auto-sched" onchange="saveAutoSched()"> Jadwalkan otomatis ke Facebook saat batch foto masuk</label><div id="jobs">Memuat antrean…</div></div>
 </div>
 <div class="panel" id="panel-perkembangan">
 <div class="card"><h4>Penayangan Video Terbaru</h4><div class="bar-row" id="chart"></div><div id="analy-recent"></div></div>
@@ -248,7 +248,12 @@ async function fetchJobs(){
   }
   return null;
 }
+async function saveAutoSched(){
+  const v = document.getElementById('auto-sched').checked;
+  try{ await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ autoScheduleFb: v }) }); }catch(e){}
+}
 async function load(){
+  try{ const st = await fetch('/api/settings').then(r=>r.json()); document.getElementById('auto-sched').checked = st.autoScheduleFb !== false; }catch(e){}
   const s = await fetch('/api/youtube/status').then(r=>r.json());
   const st = document.getElementById('status');
   st.innerHTML = '<span class="dot"></span>' + (s.connected ? 'YouTube Terhubung' : 'YouTube Belum Terhubung');
