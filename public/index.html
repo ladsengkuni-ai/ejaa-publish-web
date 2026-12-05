@@ -193,13 +193,21 @@ async function load(){
   }catch(e){}
   loadFb();
   const jobs = await fetch('/api/jobs').then(r=>r.json());
+  let seenBatch = {};
   document.getElementById('jobs').innerHTML = jobs.map((j,i)=>{
     const noFile = !j.file;
+    let batchHead = '';
+    if (j.kind === 'photo' && j.batchId && !seenBatch[j.batchId]) {
+      seenBatch[j.batchId] = true;
+      const n = jobs.filter(x => x.batchId === j.batchId).length;
+      batchHead = `<div style="background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:10px 0"><b>Batch Foto Facebook — ${n} foto</b> · tiap 30 menit<br><button class="publish" style="margin-top:6px" onclick="scheduleBatch('${j.batchId}')">Jadwalkan Semua ke Facebook</button></div>`;
+    }
     const sched = j.publishAt ? toLocal(j.publishAt) : '';
     const tag = j.status==='terjadwal' ? '<span class="tag jadwal">Terjadwal</span>' : (noFile ? '<span class="tag draf">Draf</span>' : '<span class="tag siap">Siap Terbit</span>');
     const desc = (j.description||'').length > 140 ? (j.description||'').slice(0,140) + '…' : (j.description||'');
     const tags = (j.tags||[]).map(x=>'#'+x).join(' ');
-    return `<div class="jobrow"><div class="thumb" style="background:${THUMB[i%THUMB.length]}">▶</div>
+    const thumbHtml = j.kind === 'photo' ? `<img class="thumb" src="/uploads/${j.file}" alt="" style="object-fit:cover">` : `<div class="thumb" style="background:${THUMB[i%THUMB.length]}">▶</div>`;
+    return batchHead + `<div class="jobrow">${thumbHtml}
     <div class="info"><b>${j.title||j.filename}</b><small>${j.youtubeUrl?`<a href="${j.youtubeUrl}" target="_blank">${j.youtubeUrl}</a><br>`:''}${j.facebookUrl?`<a href="${j.facebookUrl}" target="_blank">${j.facebookUrl}</a><br>`:''}Status: ${j.status}${j.facebookStatus?` · Facebook: ${j.facebookStatus}`:''}${j.publishAt?` · Saran riset: terbit ${new Date(j.publishAt).toLocaleString('id-ID')}`:''}</small>
     ${desc?`<div style="font-size:13px;margin-top:4px">${desc}</div>`:''}
     ${tags?`<div style="font-size:12px;color:var(--accent-text);margin-top:2px">${tags}</div>`:''}
@@ -207,7 +215,8 @@ async function load(){
     <br><input type="datetime-local" id="t-${j.id}" value="${sched}">
     <button class="publish" onclick="publish('${j.id}',false)" ${noFile?'disabled':''}>Terbitkan</button>
     <button class="ghost" onclick="publish('${j.id}',true)" ${noFile?'disabled':''}>Jadwalkan</button>
-    <button class="ghost" onclick="publishFb('${j.id}')" ${noFile?'disabled':''}>Facebook</button></div>${tag}</div>`;}).join('') || 'Belum ada video. Video yang dikirim dari Ejaa Enterprise akan muncul di sini.';
+    <button class="ghost" onclick="publishFb('${j.id}')" ${noFile?'disabled':''}>Facebook</button>
+    ${j.kind === 'photo' ? `<button class="ghost" onclick="publishFbPhoto('${j.id}')" ${noFile?'disabled':''}>Foto ke FB</button>` : ''}</div>${tag}</div>`;}).join('') || 'Belum ada video. Video yang dikirim dari Ejaa Enterprise akan muncul di sini.';
   const withSched = jobs.filter(j=>j.publishAt);
   document.getElementById('sched-list').innerHTML = withSched.map(j=>{
     const d = new Date(j.publishAt);
@@ -264,6 +273,22 @@ async function publishFb(id){
   const r = await fetch('/api/publish-facebook/'+id,{method:'POST'}).then(r=>r.json());
   if(!r.ok) return alert('Gagal: '+r.error);
   alert('Terbit di Facebook: ' + r.job.facebookUrl);
+  load();
+}
+
+async function publishFbPhoto(id){
+  if(!fbReady) return alert('Hubungkan Facebook dan pilih Fanspage dulu di bagian Konek Platform.');
+  const r = await fetch('/api/publish-facebook-photo/'+id,{method:'POST'}).then(r=>r.json());
+  if(!r.ok) return alert('Gagal: '+r.error);
+  alert(r.job.facebookStatus === 'terjadwal' ? 'Foto terjadwal di Facebook: ' + r.job.facebookUrl : 'Foto terbit di Facebook: ' + r.job.facebookUrl);
+  load();
+}
+async function scheduleBatch(batchId){
+  if(!fbReady) return alert('Hubungkan Facebook dan pilih Fanspage dulu di bagian Konek Platform.');
+  if(!confirm('Jadwalkan semua foto batch ini ke Fanspage Facebook, tiap 30 menit sesuai jadwalnya?')) return;
+  const r = await fetch('/api/schedule-photo-batch/'+batchId,{method:'POST'}).then(r=>r.json());
+  if(!r.ok && !r.done) return alert('Gagal: '+r.error);
+  alert('Batch selesai: ' + r.done + ' foto terjadwal/terbit' + (r.failed && r.failed.length ? ', ' + r.failed.length + ' gagal — lihat antrean.' : '.'));
   load();
 }
 load();
