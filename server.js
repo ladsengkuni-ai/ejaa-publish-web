@@ -75,7 +75,18 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const DB = path.join(DATA_DIR, 'jobs.json');
 const TOKENS = path.join(DATA_DIR, 'tokens.json');
-function loadJobs() { try { return JSON.parse(fs.readFileSync(DB, 'utf8')); } catch { return []; } }
+function normTags(v) {
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string') return v.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
+  return [];
+}
+function loadJobs() {
+  try {
+    const d = JSON.parse(fs.readFileSync(DB, 'utf8'));
+    if (!Array.isArray(d)) return [];
+    return d.map(j => ({ ...j, tags: normTags(j.tags) }));
+  } catch { return []; }
+}
 function saveJobs(j) { fs.writeFileSync(DB, JSON.stringify(j, null, 2)); }
 
 const upload = multer({
@@ -378,7 +389,7 @@ app.post('/api/import-package', (req, res) => {
     file: null,
     title: p.title,
     description: p.description || '',
-    tags: p.tags || p.hashtags || [],
+    tags: normTags(p.tags || p.hashtags),
     schedule: p.schedule || p.scheduleText || '',
     publishAt: p.publishAt || '',
     fromEjaa: true,
@@ -465,7 +476,7 @@ app.post('/api/import-photo-batch', photoUpload.any(), (req, res) => {
       file: f.filename,
       title: (it.caption || f.originalname).split('\n')[0].slice(0, 120),
       description: it.caption || '',
-      tags: it.hashtags || [],
+      tags: normTags(it.hashtags),
       publishAt: it.publishAt || '',
       status: 'siap',
       facebookUrl: null,
