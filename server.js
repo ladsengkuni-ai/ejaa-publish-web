@@ -1,7 +1,8 @@
 // Ejaa Publish Web v1 — web publish milik Joko sendiri (tanpa Postiz)
 // Alur: upload video di web ini -> isi judul/deskripsi/hashtag (dari Ejaa/Muse)
 //      -> Publish Sekarang atau Jadwalkan -> server upload ke YouTube via YouTube Data API v3
-// v1 hanya YouTube. TikTok / Instagram / Facebook menyusul, masing-masing
+// v1 hanya YouTube. Facebook ditambahkan di v8 (OAuth + pilih Fanspage +
+// publish video ke Fanspage). TikTok / Instagram menyusul, masing-masing
 // butuh aplikasi developer sendiri (lihat ROADMAP.md).
 require('dotenv').config();
 const express = require('express');
@@ -47,13 +48,13 @@ app.post('/api/login', (req, res) => {
 });
 app.use((req, res, next) => {
   if (!PUBLISH_PASSWORD) return next();
-  if (req.path === '/login.html' || req.path === '/api/login' || req.path.startsWith('/auth/youtube')) return next();
+  if (req.path === '/login.html' || req.path === '/api/login' || req.path.startsWith('/auth/youtube') || req.path.startsWith('/auth/facebook')) return next();
   // Kirim Langsung dari Ejaa Enterprise: cookie login tidak ikut terkirim
   // lintas situs, jadi Ejaa mengirim kunci lewat ?key= atau header
   // x-publish-key (isinya sama dengan PUBLISH_PASSWORD). Tanpa kunci yang
   // benar, endpoint ini tetap tertutup. Status YouTube (hanya boolean)
   // boleh dibaca tanpa login supaya tombol Cek Status di Ejaa bekerja.
-  if (req.path === '/api/youtube/status') return next();
+  if (req.path === '/api/youtube/status' || req.path === '/api/facebook/status') return next();
   if (req.path === '/api/import-package' || req.path === '/api/import-with-video') {
     const key = req.query.key || req.headers['x-publish-key'];
     if (key && key === PUBLISH_PASSWORD) return next();
@@ -134,6 +135,118 @@ app.get('/auth/youtube/callback', async (req, res) => {
     res.status(500).send('Gagal hubungkan YouTube: ' + e.message);
   }
 });
+
+// ================= FACEBOOK (v8) =================
+// Cara kerja: Joko membuat aplikasi sendiri di developers.facebook.com
+// (lihat PANDUAN_FACEBOOK.txt), lalu server memakai App ID/Secret itu
+// untuk login Facebook (OAuth) dan mengambil daftar Fanspage yang dia
+// kelola. Video diterbitkan ke Fanspage yang dipilih via Graph API.
+// Token user long-lived (~60 hari) + token tiap Fanspage disimpan di
+// fb-tokens.json (di DATA_DIR, ikut volume persisten di Railway).
+const FB_TOKENS = path.join(DATA_DIR, 'fb-tokens.json');
+const FB_API = 'https://graph.facebook.com/v19.0';
+function loadFbTokens() { try { return JSON.parse(fs.readFileSync(FB_TOKENS, 'utf8')); } catch { return null; } }
+function saveFbTokens(x) { fs.writeFileSync(FB_TOKENS, JSON.stringify(x, null, 2)); }
+function fbConfigured() { return !!(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET && process.env.FACEBOOK_REDIRECT_URI); }
+
+// 1d. Hubungkan Facebook (OAuth)
+app.get('/auth/facebook', (req, res) => {
+  if (!fbConfigured()) return res.status(500).send('FACEBOOK_APP_ID / FACEBOOK_APP_SECRET / FACEBOOK_REDIRECT_URI belum diisi di server. Lihat PANDUAN_FACEBOOK.txt, isi Variables di Railway, lalu Redeploy.');
+  const q = new URLSearchParams({
+    client_id: process.env.FACEBOOK_APP_ID,
+    redirect_uri: process.env.FACEBOOK_REDIRECT_URI,
+    scope: 'pages_show_list,pages_read_engagement,pages_manage_posts',
+    response_type: 'code'
+  });
+  res.redirect('https://www.facebook.com/v19.0/dialog/oauth?' + q.toString());
+});
+app.get('/auth/facebook/callback', async (req, res) => {
+  try {
+    if (req.query.error) return res.status(400).send('Facebook menolak: ' + req.query.error + ' — ' + (req.query.error_description || ''));
+    if (!req.query.code) return res.status(400).send('Tidak ada kode dari Facebook. Ulangi dari tombol Hubungkan Facebook.');
+    // Tukar kode -> token pendek -> token panjang (~60 hari)
+    const tokUrl = new URL(FB_API + '/oauth/access_token');
+    tokUrl.searchParams.set('client_id', process.env.FACEBOOK_APP_ID);
+    tokUrl.searchParams.set('client_secret', process.env.FACEBOOK_APP_SECRET);
+    tokUrl.searchParams.set('redirect_uri', process.env.FACEBOOK_REDIRECT_URI);
+    tokUrl.searchParams.set('code', req.query.code);
+    const short = await (await fetch(tokUrl)).json();
+    if (short.error) throw new Error('Facebook: ' + (short.error.message || 'gagal tukar kode'));
+    const longUrl = new URL(FB_API + '/oauth/access_token');
+    longUrl.searchParams.set('grant_type', 'fb_exchange_token');
+    longUrl.searchParams.set('client_id', process.env.FACEBOOK_APP_ID);
+    longUrl.searchParams.set('client_secret', process.env.FACEBOOK_APP_SECRET);
+    longUrl.searchParams.set('fb_exchange_token', short.access_token);
+    const long = await (await fetch(longUrl)).json();
+    if (long.error) throw new Error('Facebook: ' + (long.error.message || 'gagal perpanjang token'));
+    // Daftar Fanspage yang dikelola akun ini, beserta token tiap halaman
+    const meUrl = new URL(FB_API + '/me/accounts');
+    meUrl.searchParams.set('access_token', long.access_token);
+    const pages = await (await fetch(meUrl)).json();
+    if (pages.error) throw new Error('Facebook: ' + (pages.error.message || 'gagal membaca Fanspage'));
+    const list = (pages.data || []).map(pg => ({ id: pg.id, name: pg.name, access_token: pg.access_token }));
+    if (!list.length) return res.send('Facebook terhubung, tapi akun ini tidak mengelola Fanspage apa pun. Buat dulu Fanspage di Facebook, lalu ulangi Hubungkan Facebook.');
+    saveFbTokens({ userToken: long.access_token, pages: list, selectedPageId: list[0].id, connectedAt: new Date().toISOString() });
+    res.send('Facebook sudah terhubung. ' + list.length + ' Fanspage ditemukan, halaman pertama terpilih otomatis. Tutup tab ini, kembali ke web Ejaa Publish dan pilih Fanspage di bagian Konek Platform.');
+  } catch (e) {
+    res.status(500).send('Gagal hubungkan Facebook: ' + e.message);
+  }
+});
+app.get('/api/facebook/status', (req, res) => {
+  const fb = loadFbTokens();
+  res.json({
+    configured: fbConfigured(),
+    connected: !!fb,
+    pages: fb ? fb.pages.map(pg => ({ id: pg.id, name: pg.name })) : [],
+    selectedPageId: fb ? fb.selectedPageId : null
+  });
+});
+app.post('/api/facebook/select-page', (req, res) => {
+  const fb = loadFbTokens();
+  if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung' });
+  const page = fb.pages.find(pg => pg.id === (req.body && req.body.pageId));
+  if (!page) return res.status(400).json({ ok: false, error: 'Fanspage tidak ketemu' });
+  fb.selectedPageId = page.id;
+  saveFbTokens(fb);
+  res.json({ ok: true, page: { id: page.id, name: page.name } });
+});
+app.post('/api/facebook/disconnect', (req, res) => {
+  try { fs.unlinkSync(FB_TOKENS); } catch {}
+  res.json({ ok: true });
+});
+
+// 3b. Terbitkan video job ke Fanspage Facebook yang dipilih
+app.post('/api/publish-facebook/:id', async (req, res) => {
+  const jobs = loadJobs();
+  const job = jobs.find(j => j.id === req.params.id);
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ketemu' });
+  if (!job.file) return res.status(400).json({ ok: false, error: 'Job ini belum ada file videonya. Video hanya bisa masuk dari Ejaa Enterprise.' });
+  const fb = loadFbTokens();
+  if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' });
+  const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
+  if (!page) return res.status(400).json({ ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' });
+  try {
+    const filePath = path.join(DATA_DIR, 'uploads', job.file);
+    const form = new FormData();
+    form.append('source', new Blob([fs.readFileSync(filePath)]), job.filename || 'video.mp4');
+    form.append('title', job.title || '');
+    form.append('description', (job.description || '') + ((job.tags || []).length ? '\n\n' + job.tags.map(x => '#' + x).join(' ') : ''));
+    const r = await fetch(FB_API + '/' + page.id + '/videos?access_token=' + encodeURIComponent(page.access_token), { method: 'POST', body: form });
+    const out = await r.json();
+    if (out.error) throw new Error(out.error.message || 'Facebook menolak upload');
+    job.facebookId = out.id;
+    job.facebookUrl = 'https://www.facebook.com/' + page.id + '/videos/' + out.id;
+    job.facebookStatus = 'terbit';
+    saveJobs(jobs);
+    res.json({ ok: true, job });
+  } catch (e) {
+    job.facebookStatus = 'gagal';
+    job.facebookError = e.message;
+    saveJobs(jobs);
+    res.status(500).json({ ok: false, error: e.message, job });
+  }
+});
+
 app.get('/api/youtube/status', (req, res) => {
   // configured = Client ID/Secret terbaca di server (tanpa menampilkan isinya).
   // Kalau configured false, tombol Hubungkan YouTube pasti gagal — perbaiki Variables dulu.
