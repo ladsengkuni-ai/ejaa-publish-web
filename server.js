@@ -48,7 +48,7 @@ app.use((req, res, next) => {
   // benar, endpoint ini tetap tertutup. Status YouTube (hanya boolean)
   // boleh dibaca tanpa login supaya tombol Cek Status di Ejaa bekerja.
   if (req.path === '/api/youtube/status') return next();
-  if (req.path === '/api/import-package') {
+  if (req.path === '/api/import-package' || req.path === '/api/import-with-video') {
     const key = req.query.key || req.headers['x-publish-key'];
     if (key && key === PUBLISH_PASSWORD) return next();
   }
@@ -96,6 +96,14 @@ function oauthClient() {
 function loadTokens() {
   try { return JSON.parse(fs.readFileSync(TOKENS, 'utf8')); } catch { return null; }
 }
+function youtubeClient() {
+  // Klien YouTube dari token yang tersimpan; null kalau belum terhubung.
+  const tokens = loadTokens();
+  if (!tokens) return null;
+  const auth = oauthClient();
+  auth.setCredentials(tokens);
+  return google.youtube({ version: 'v3', auth });
+}
 
 // 1. Hubungkan YouTube
 app.get('/auth/youtube', (req, res) => {
@@ -126,6 +134,50 @@ app.get('/api/youtube/status', (req, res) => {
   res.json({ connected: !!loadTokens(), configured: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) });
 });
 
+// 0b. Analisis perkembangan channel YouTube yang terhubung (TARA).
+// Statistik channel + 5 video terbaru dengan jumlah tontonan, untuk kartu
+// "Perkembangan Channel" di halaman utama. Gagal dengan sopan bila token
+// belum ada / API belum diizinkan.
+app.get('/api/youtube/analytics', async (req, res) => {
+  try {
+    const yt = youtubeClient();
+    if (!yt) return res.json({ ok: false, error: 'YouTube belum terhubung' });
+    const ch = await yt.channels.list({ part: 'snippet,statistics,contentDetails', mine: true });
+    const c = ch.data.items && ch.data.items[0];
+    if (!c) return res.json({ ok: false, error: 'Channel tidak ditemukan' });
+    const s = c.statistics || {};
+    const sn = c.snippet || {};
+    let videos = [];
+    try {
+      const pl = c.contentDetails && c.contentDetails.relatedPlaylists && c.contentDetails.relatedPlaylists.uploads;
+      if (pl) {
+        const items = await yt.playlistItems.list({ part: 'contentDetails', playlistId: pl, maxResults: 5 });
+        const ids = (items.data.items || []).map(i => i.contentDetails.videoId).filter(Boolean);
+        if (ids.length) {
+          const vs = await yt.videos.list({ part: 'snippet,statistics', id: ids.join(',') });
+          videos = (vs.data.items || []).map(v => ({
+            title: v.snippet.title,
+            views: Number(v.statistics.viewCount || 0),
+            likes: Number(v.statistics.likeCount || 0),
+            publishedAt: v.snippet.publishedAt,
+            url: 'https://www.youtube.com/watch?v=' + v.id
+          }));
+        }
+      }
+    } catch (e) { videos = []; }
+    res.json({ ok: true, channel: {
+      name: sn.title || 'Channel kamu',
+      thumb: (sn.thumbnails && sn.thumbnails.default && sn.thumbnails.default.url) || '',
+      subscribers: Number(s.subscriberCount || 0),
+      views: Number(s.viewCount || 0),
+      videos: Number(s.videoCount || 0),
+      recent: videos
+    }});
+  } catch (e) {
+    res.json({ ok: false, error: e.message || 'Gagal membaca analitik' });
+  }
+});
+
 // 1b. Terima paket dari Ejaa Enterprise (paket-ejaa.json)
 // Ejaa Enterprise tidak bisa langsung memanggil localhost di komputermu,
 // jadi Ejaa mengunduh paket JSON, lalu web ini yang mengimpornya.
@@ -144,9 +196,39 @@ app.post('/api/import-package', (req, res) => {
     description: p.description || '',
     tags: p.tags || p.hashtags || [],
     schedule: p.schedule || p.scheduleText || '',
+    publishAt: p.publishAt || '',
     fromEjaa: true,
     project: p.project || p.projectName || '',
     status: 'paket-dari-ejaa',
+    youtubeUrl: null,
+    createdAt: new Date().toISOString()
+  };
+  jobs.unshift(job);
+  saveJobs(jobs);
+  res.json({ ok: true, job });
+});
+
+// 1c. Impor paket + video sekaligus (kirim otomatis dari Ejaa Enterprise)
+// Dipakai server Ejaa setelah video selesai dianalisis: satu request berisi
+// file video + paket (judul/deskripsi/hashtag/jadwal riset). Kunci kirim
+// lewat header x-publish-key kalau web dikunci kata sandi.
+app.post('/api/import-with-video', upload.single('video'), (req, res) => {
+  if (!req.file) return res.status(400).json({ ok: false, error: 'Tidak ada file video' });
+  const b = req.body || {};
+  if (!b.title) return res.status(400).json({ ok: false, error: 'Paket tidak ada judulnya' });
+  const jobs = loadJobs();
+  const job = {
+    id: Date.now().toString(),
+    filename: req.file.originalname,
+    file: req.file.filename,
+    title: b.title,
+    description: b.description || '',
+    tags: (b.tags || '').split(',').map(s => s.trim()).filter(Boolean),
+    schedule: b.schedule || '',
+    publishAt: b.publishAt || '',
+    fromEjaa: true,
+    project: b.project || '',
+    status: 'siap',
     youtubeUrl: null,
     createdAt: new Date().toISOString()
   };
