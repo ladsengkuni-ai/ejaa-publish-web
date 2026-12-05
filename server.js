@@ -25,18 +25,24 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 // Kata sandi (WAJIB kalau web dijadikan online, karena siapa pun di internet
 // bisa membuka alamat web itu). Isi PUBLISH_PASSWORD di hosting, lalu buka
 // /login.html dan masukkan kata sandi itu. Mode lokal tanpa password = tanpa login.
 const PUBLISH_PASSWORD = process.env.PUBLISH_PASSWORD || '';
 app.post('/api/login', (req, res) => {
   if (!PUBLISH_PASSWORD) return res.json({ ok: true });
+  const isForm = req.is('application/x-www-form-urlencoded');
   if (req.body && req.body.password === PUBLISH_PASSWORD) {
-    // Nilai cookie di-encode supaya kata sandi dengan spasi / simbol
-    // tidak merusak cookie dan login tidak diam-diam gagal.
-    res.cookie('ejaa_key', encodeURIComponent(PUBLISH_PASSWORD), { httpOnly: true, sameSite: 'lax', maxAge: 30*24*3600*1000 });
+    // Express sudah meng-encode nilai cookie sendiri; jangan encode lagi
+    // (dulu double-encode membuat cookie tidak cocok saat dibaca balik).
+    // secure hanya bila HTTPS (Railway) supaya login lokal http tetap jalan.
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    res.cookie('ejaa_key', PUBLISH_PASSWORD, { httpOnly: true, sameSite: 'lax', secure: isHttps, maxAge: 30*24*3600*1000 });
+    if (isForm) return res.redirect('/');
     return res.json({ ok: true });
   }
+  if (isForm) return res.redirect('/login.html?error=1');
   res.status(401).json({ ok: false, error: 'Kata sandi salah' });
 });
 app.use((req, res, next) => {
