@@ -120,8 +120,9 @@ footer a{color:var(--accent-text)}
 <div class="stat"><b id="fb-posts-count">–</b><span>Postingan Terbaru</span><div class="delta">10 terakhir</div></div>
 <div class="stat"><b id="fb-engage">–</b><span>Suka + Komentar</span><div class="delta">10 postingan terakhir</div></div>
 </div>
+<div id="fb-reach" style="margin:0 0 10px;font-size:13.5px"></div>
 <div id="fb-recent">Memuat postingan Facebook…</div>
-<small style="color:var(--muted)">Data ini terpisah dari YouTube. Jangkauan dan impresi belum tampil karena butuh izin tambahan (read_insights) di aplikasi Meta.</small>
+<small style="color:var(--muted)">Data ini terpisah dari YouTube.</small>
 </div>
 </div>
 </main>
@@ -321,6 +322,9 @@ async function loadFbAnalytics(){
     document.getElementById('fb-page-name').textContent = pg.name || '';
     document.getElementById('fb-posts-count').textContent = fmt((pg.posts || []).length);
     document.getElementById('fb-engage').textContent = fmt((pg.totalLikes || 0) + (pg.totalComments || 0));
+    document.getElementById('fb-reach').innerHTML = (pg.reach !== null && pg.reach !== undefined)
+      ? `<b>Jangkauan 7 hari terakhir:</b> ${fmt(pg.reach)} tayangan · ${fmt(pg.engaged || 0)} orang berinteraksi`
+      : 'Jangkauan belum tampil — tambahkan izin <b>read_insights</b> di aplikasi Meta, lalu klik Hubungkan Facebook lagi supaya izin itu masuk ke token.';
     box.innerHTML = (pg.posts || []).map(po=>`<div class="vid"><a href="${po.url}" target="_blank">${(po.message || '(tanpa teks)').replace(/</g,'&lt;')}</a><br><small>${new Date(po.created).toLocaleString('id-ID')} · ${fmt(po.likes)} suka · ${fmt(po.comments)} komentar · ${fmt(po.shares)} dibagikan</small></div>`).join('') || '<p>Belum ada postingan yang bisa dibaca.</p>';
   }catch(e){ box.innerHTML = '<p>Gagal memuat analitik Facebook.</p>'; }
 }
