@@ -55,7 +55,7 @@ app.use((req, res, next) => {
   // benar, endpoint ini tetap tertutup. Status YouTube (hanya boolean)
   // boleh dibaca tanpa login supaya tombol Cek Status di Ejaa bekerja.
   if (req.path === '/api/youtube/status' || req.path === '/api/facebook/status') return next();
-  if (req.path === '/api/import-package' || req.path === '/api/import-with-video') {
+  if (req.path === '/api/import-package' || req.path === '/api/import-with-video' || req.path === '/api/import-photo-batch') {
     const key = req.query.key || req.headers['x-publish-key'];
     if (key && key === PUBLISH_PASSWORD) return next();
   }
@@ -354,6 +354,136 @@ app.post('/api/import-with-video', upload.single('video'), (req, res) => {
   jobs.unshift(job);
   saveJobs(jobs);
   res.json({ ok: true, job });
+});
+
+
+// ================= BATCH FOTO FACEBOOK (v9) =================
+// Dari Ejaa Enterprise: satu batch berisi banyak foto (misal 48 foto),
+// masing-masing dengan caption Inggris + hashtag + jam tayang sendiri.
+// Foto disimpan sebagai job kind:'photo', lalu dijadwalkan ke Fanspage
+// lewat Graph API: upload foto dengan published=false +
+// scheduled_publish_time (detik Unix). Facebook sendiri yang menyimpan
+// jadwalnya — server tidak perlu menyala terus. Syarat Facebook:
+// jadwal minimal 10 menit ke depan, maksimal 75 hari ke depan.
+const photoUpload = multer({
+  dest: path.join(DATA_DIR, 'uploads'),
+  limits: { fileSize: 1024 * 1024 * 200, files: 48 } // 200 MB per foto, maks 48 foto
+});
+
+// Terima satu batch foto dari Ejaa: file foto + JSON items
+// items: [{ filename, caption, hashtags:[], publishAt }]
+app.post('/api/import-photo-batch', photoUpload.array('photos', 48), (req, res) => {
+  let items = [];
+  try { items = JSON.parse(req.body.batch || '[]'); } catch { return res.status(400).json({ ok: false, error: 'Data batch tidak bisa dibaca' }); }
+  if (!Array.isArray(items) || !items.length) return res.status(400).json({ ok: false, error: 'Batch kosong' });
+  if (!req.files || !req.files.length) return res.status(400).json({ ok: false, error: 'Tidak ada file foto' });
+  const byName = {};
+  req.files.forEach(f => { byName[f.originalname] = f; });
+  const jobs = loadJobs();
+  const batchId = 'batch-' + Date.now().toString();
+  const made = [];
+  items.forEach(it => {
+    const f = byName[it.filename];
+    if (!f) return; // foto yang tidak terkirim dilewati, dicatat di bawah
+    const job = {
+      id: Date.now().toString() + '-' + made.length,
+      kind: 'photo',
+      platform: 'facebook',
+      batchId,
+      filename: f.originalname,
+      file: f.filename,
+      title: (it.caption || f.originalname).split('\n')[0].slice(0, 120),
+      description: it.caption || '',
+      tags: it.hashtags || [],
+      publishAt: it.publishAt || '',
+      status: 'siap',
+      facebookUrl: null,
+      facebookStatus: null,
+      createdAt: new Date().toISOString()
+    };
+    jobs.unshift(job);
+    made.push(job);
+  });
+  saveJobs(jobs);
+  const missing = items.filter(it => !byName[it.filename]).map(it => it.filename);
+  res.json({ ok: true, batchId, count: made.length, missing });
+});
+
+// Kirim satu foto job ke Fanspage: langsung terbit, atau terjadwal
+// bila publishAt-nya lebih dari 10 menit ke depan.
+async function postPhotoToPage(job, page) {
+  const filePath = path.join(DATA_DIR, 'uploads', job.file);
+  const form = new FormData();
+  form.append('source', new Blob([fs.readFileSync(filePath)]), job.filename || 'foto.jpg');
+  const caption = (job.description || '') + ((job.tags || []).length ? '\n\n' + job.tags.map(x => '#' + x).join(' ') : '');
+  form.append('caption', caption);
+  let sched = null;
+  if (job.publishAt) {
+    const when = Math.floor(new Date(job.publishAt).getTime() / 1000);
+    const now = Math.floor(Date.now() / 1000);
+    if (when > now + 600 && when < now + 75 * 24 * 3600) { // 10 menit – 75 hari
+      form.append('published', 'false');
+      form.append('scheduled_publish_time', String(when));
+      sched = job.publishAt;
+    }
+  }
+  const r = await fetch(FB_API + '/' + page.id + '/photos?access_token=' + encodeURIComponent(page.access_token), { method: 'POST', body: form });
+  const out = await r.json();
+  if (out.error) throw new Error(out.error.message || 'Facebook menolak foto');
+  return { id: out.id, url: 'https://www.facebook.com/' + page.id + '/posts/' + out.id, scheduled: !!sched };
+}
+
+app.post('/api/publish-facebook-photo/:id', async (req, res) => {
+  const jobs = loadJobs();
+  const job = jobs.find(j => j.id === req.params.id);
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ketemu' });
+  if (job.kind !== 'photo' || !job.file) return res.status(400).json({ ok: false, error: 'Job ini bukan foto' });
+  const fb = loadFbTokens();
+  if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' });
+  const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
+  if (!page) return res.status(400).json({ ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' });
+  try {
+    const out = await postPhotoToPage(job, page);
+    job.facebookId = out.id;
+    job.facebookUrl = out.url;
+    job.facebookStatus = out.scheduled ? 'terjadwal' : 'terbit';
+    saveJobs(jobs);
+    res.json({ ok: true, job });
+  } catch (e) {
+    job.facebookStatus = 'gagal';
+    job.facebookError = e.message;
+    saveJobs(jobs);
+    res.status(500).json({ ok: false, error: e.message, job });
+  }
+});
+
+// Jadwalkan SELURUH batch foto ke Fanspage, satu per satu berurutan.
+app.post('/api/schedule-photo-batch/:batchId', async (req, res) => {
+  const jobs = loadJobs();
+  const batch = jobs.filter(j => j.batchId === req.params.batchId && j.kind === 'photo');
+  if (!batch.length) return res.status(404).json({ ok: false, error: 'Batch tidak ketemu' });
+  const fb = loadFbTokens();
+  if (!fb) return res.status(400).json({ ok: false, error: 'Facebook belum terhubung. Klik Hubungkan Facebook dulu.' });
+  const page = fb.pages.find(pg => pg.id === fb.selectedPageId) || fb.pages[0];
+  if (!page) return res.status(400).json({ ok: false, error: 'Tidak ada Fanspage. Hubungkan ulang Facebook.' });
+  const done = [], failed = [];
+  for (const job of batch) {
+    if (job.facebookStatus === 'terjadwal' || job.facebookStatus === 'terbit') { done.push(job.id); continue; }
+    try {
+      const out = await postPhotoToPage(job, page);
+      job.facebookId = out.id;
+      job.facebookUrl = out.url;
+      job.facebookStatus = out.scheduled ? 'terjadwal' : 'terbit';
+      done.push(job.id);
+    } catch (e) {
+      job.facebookStatus = 'gagal';
+      job.facebookError = e.message;
+      failed.push({ id: job.id, error: e.message });
+    }
+    saveJobs(jobs);
+    await new Promise(r => setTimeout(r, 800)); // jeda sopan antar upload
+  }
+  res.json({ ok: failed.length === 0, done: done.length, failed });
 });
 
 // 2. Upload video ke web ini
